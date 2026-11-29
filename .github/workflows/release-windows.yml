@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "desktop/package.json"
+      - "index.html"
       - ".github/workflows/release-windows.yml"
   workflow_dispatch:
 
@@ -79,4 +80,5 @@ jobs:
             gh release upload $tag $files --repo "${{ github.repository }}" --clobber
           } else {
             gh release create $tag $files --repo "${{ github.repository }}" --title "AURA $version" --notes "AURA desktop release $version"
+          gh release edit $tag --repo "${{ github.repository }}" --title "AURA" --notes "AURA için güncelleme."
           }
