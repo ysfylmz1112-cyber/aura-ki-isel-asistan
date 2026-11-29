@@ -39,12 +39,11 @@ function installDownloadedAuraUpdate() {
   }
 
   auraUpdateInstallStarted = true;
-  const version = String(auraDownloadedUpdateInfo.version || 'yeni sürüm');
   try {
     if (Notification.isSupported()) {
       new Notification({
         title: 'AURA güncelleniyor',
-        body: 'AURA ' + version + ' kuruluyor. Uygulama otomatik yeniden açılacak.'
+        body: 'AURA kuruluyor. Uygulama otomatik yeniden açılacak.'
       }).show();
     }
   } catch (error) {
@@ -96,10 +95,10 @@ async function checkAuraLatestUpdate(options = {}) {
           status:'update-metadata-mismatch',
           currentVersion,
           latestVersion,
-          message:'Güncelleme sunucusu AURA ' + latestVersion + ' sürümünü gösteriyor ancak indirme başlatılamadı. Güncelleme kontrolü tekrar denenmeli.'
+          message:'Güncelleme sunucusuna ulaşıldı ancak indirme başlatılamadı. Güncelleme kontrolü tekrar denenmeli.'
         };
       }
-      return { ok:true, status:'up-to-date', currentVersion, latestVersion, message:'AURA ' + currentVersion + ' zaten en son sürümde.' };
+      return { ok:true, status:'up-to-date', currentVersion, latestVersion, message:'AURA güncel.' };
     }
     return {
       ok:true,
@@ -138,7 +137,7 @@ function startAURAUpdater() {
       if (Notification.isSupported()) {
         new Notification({
           title: 'AURA güncellemesi',
-          body: 'AURA ' + info.version + ' arka planda indiriliyor.'
+          body: 'AURA güncellemesi arka planda indiriliyor.'
         }).show();
       }
     } catch (error) {
@@ -3290,7 +3289,6 @@ app.whenReady().then(async()=>{
 
   ipcMain.handle('aura:desktop-info',async()=>({
     connected:true,
-    version:app.getVersion(),
     mode:'secure-local-agent-pc-aware-core',
     roots:allowedRoots(),
     features:[
