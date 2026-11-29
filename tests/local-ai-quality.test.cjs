@@ -79,7 +79,7 @@ test("web research requests bypass local model tool selection and return source 
 test("desktop web research has a Bing RSS fallback when DuckDuckGo returns no results", () => {
   const desktopSource = fs.readFileSync(path.join(__dirname, "..", "desktop", "main.cjs"), "utf8");
   assert.match(desktopSource, /async function searchBingRss\(query,maxResults=10\)/);
-  assert.match(desktopSource, /if\(results\.length===0\)[\s\S]*?searchBingRss\(q,limit\)/);
+  assert.match(desktopSource, /if\(ranked\.length<Math\.min\(3,limit\)\)[\s\S]*?searchBingRss\(variant,10\)/);
   assert.match(desktopSource, /fallbackUsed/);
 });
 
