@@ -2120,9 +2120,14 @@ async function webResearch(query,maxResults=12) {
   ];
   const seen=new Set();
   const results=[];
-  for(const variant of queries){
-    const data=await search(variant);
-    for(const item of (data?.results||[])){
+  // Search variants concurrently so a single slow query does not serialize the whole research.
+  const batches=await Promise.allSettled(queries.map(variant=>search(variant)));
+  const limit=Math.max(4,Math.min(24,Number(maxResults)||12));
+  for(let index=0;index<batches.length;index++){
+    const batch=batches[index];
+    if(batch.status!=='fulfilled') continue;
+    const variant=queries[index];
+    for(const item of (batch.value?.results||[])){
       const url=String(item?.url||item?.link||'');
       const key=(url||String(item?.title||'')).toLowerCase();
       if(!key||seen.has(key)) continue;
@@ -2133,9 +2138,9 @@ async function webResearch(query,maxResults=12) {
         snippet:String(item?.description||'').slice(0,500),
         query:variant
       });
-      if(results.length>=Math.max(4,Math.min(24,Number(maxResults)||12))) break;
+      if(results.length>=limit) break;
     }
-    if(results.length>=Math.max(4,Math.min(24,Number(maxResults)||12))) break;
+    if(results.length>=limit) break;
   }
   return {query:q,searches:queries,results};
 }
