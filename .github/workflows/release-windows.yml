@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "desktop/package.json"
+      - "desktop/**"
       - "index.html"
       - ".github/workflows/release-windows.yml"
   workflow_dispatch:
