@@ -104,7 +104,13 @@ test("update commands are routed deterministically without relying on model tool
   for (const phrase of ["En son sürümü yükle", "AURA'yı güncelle", "Güncelleme kontrolü yap", "Yeni sürümü indir"]) {
     assert.equal(updateSandbox.isUpdateRequestIntent(phrase), true, phrase);
   }
-  for (const phrase of ["Merhaba", "Bilgisayarımın RAM durumunu göster"]) {
+  for (const phrase of [
+    "Merhaba",
+    "Bilgisayarımın RAM durumunu göster",
+    "Kaynakların güncelleme tarihlerini yaz",
+    "Dolar kurunu araştır ve güncelleme tarihlerini belirt",
+    "Bu haberin güncellenme tarihini bul"
+  ]) {
     assert.equal(updateSandbox.isUpdateRequestIntent(phrase), false, phrase);
   }
   assert.match(source, /desktopCall\("desktop_update_latest",\s*\{\}\)/);
