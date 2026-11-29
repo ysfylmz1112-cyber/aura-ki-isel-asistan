@@ -7,8 +7,13 @@ on:
     paths:
       - "desktop/**"
       - "index.html"
+      - "local-ai.js"
       - ".github/workflows/release-windows.yml"
   workflow_dispatch:
+
+concurrency:
+  group: aura-windows-release
+  cancel-in-progress: false
 
 permissions:
   contents: write
