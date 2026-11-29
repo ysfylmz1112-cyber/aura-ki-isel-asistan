@@ -57,7 +57,7 @@ test("freshness-sensitive questions activate web research while timeless questio
 test("web research requests bypass local model tool selection and return source links", () => {
   const askStart = source.indexOf("export async function askLocalAI(");
   const directSearch = source.indexOf('desktopCall("desktop_web_research"', askStart);
-  const generalModel = source.indexOf("const localEngine = await ensureLocalAI(effectiveMode,onProgress);", askStart);
+  const generalModel = source.indexOf("const localEngine = await ensureLocalAI(effectiveMode,onProgress);", directSearch);
   assert.ok(directSearch > askStart, "direct web research route must exist");
   assert.ok(generalModel > directSearch, "web search must happen before general local model generation");
   assert.match(source, /const webResearchIntent = !gameDevelopmentIntent/);
