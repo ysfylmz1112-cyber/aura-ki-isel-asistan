@@ -218,7 +218,7 @@ test("renderer starts model warmup promptly with a bounded idle wait", () => {
 });
 
 test("AI core version matches the current desktop release", () => {
-  assert.match(source, /const AURA_CORE_VERSION = ['\"]6.4.23['\"]/);
+  assert.match(source, /const AURA_CORE_VERSION = ['\"]6.4.24['\"]/);
 });
 
 test("stream collector emits incremental text and returns a compatible final message", async () => {
@@ -500,4 +500,28 @@ test("video manifest accurately describes scene-specific environments", () => {
   const shortsSource = fs.readFileSync(path.join(__dirname, "..", "desktop", "shorts-renderer.cjs"), "utf8");
   assert.match(shortsSource, /scene-specific vector environments/);
   assert.doesNotMatch(shortsSource, /procedural parallax city backgrounds/);
+});
+
+
+test("web research removes request instructions and creates focused currency searches", () => {
+  const desktopSource = fs.readFileSync(path.join(__dirname, "..", "desktop", "main.cjs"), "utf8");
+  const start = desktopSource.indexOf("function cleanResearchQuery(");
+  const end = desktopSource.indexOf("async function searchBingRss(", start);
+  const sandbox = {};
+  vm.runInNewContext(desktopSource.slice(start, end) + "\nthis.cleanResearchQuery=cleanResearchQuery;this.researchQueryVariants=researchQueryVariants;this.scoreResearchResult=scoreResearchResult;", sandbox);
+  const query = sandbox.cleanResearchQuery("Bugünkü dolar kurunu internetten araştır, en az 3 kaynak göster ve kaynak bağlantılarını ekle.");
+  assert.match(query, /dolar/i);
+  assert.doesNotMatch(query, /kaynak|internet|araştır/i);
+  assert.ok(sandbox.researchQueryVariants("Bugünkü dolar kurunu internetten araştır").some(x => /tcmb/i.test(x)));
+  assert.ok(sandbox.researchQueryVariants("Bugünkü dolar kurunu internetten araştır").length >= 3);
+});
+
+test("currency relevance filter rejects unrelated game results", () => {
+  const desktopSource = fs.readFileSync(path.join(__dirname, "..", "desktop", "main.cjs"), "utf8");
+  const start = desktopSource.indexOf("function cleanResearchQuery(");
+  const end = desktopSource.indexOf("async function searchBingRss(", start);
+  const sandbox = {};
+  vm.runInNewContext(desktopSource.slice(start, end) + "\nthis.scoreResearchResult=scoreResearchResult;", sandbox);
+  assert.ok(sandbox.scoreResearchResult("Bugünkü dolar kurunu", {title:"Sprunki Game online",snippet:"Play free game",url:"https://sprunkin.com"}) < 0);
+  assert.ok(sandbox.scoreResearchResult("Bugünkü dolar kurunu", {title:"USD TRY exchange rate today",snippet:"US Dollar to Turkish Lira",url:"https://example.com"}) >= 1);
 });
