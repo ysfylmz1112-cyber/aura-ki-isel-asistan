@@ -21,7 +21,21 @@ let auraDownloadedUpdateInfo = null;
 let auraUpdateInstallRequested = false;
 let auraUpdateInstallStarted = false;
 let auraUpdateInstallTimer = null;
+let auraUpdateRetryTimer = null;
 let auraActiveRenderJobs = 0;
+
+function scheduleAuraUpdateRetry(reason = 'unknown') {
+  if (!app.isPackaged || process.platform !== 'win32' || auraUpdateRetryTimer) return;
+  console.warn('[AURA updater] scheduling retry:', reason);
+  auraUpdateRetryTimer = setTimeout(() => {
+    auraUpdateRetryTimer = null;
+    checkAuraLatestUpdate().catch(error => {
+      console.error('[AURA updater] retry failed:', error);
+      scheduleAuraUpdateRetry(error?.message || error);
+    });
+  }, 5 * 60 * 1000);
+  auraUpdateRetryTimer.unref?.();
+}
 
 function installDownloadedAuraUpdate() {
   if (!auraUpdateInstallRequested || !auraDownloadedUpdateInfo || auraUpdateInstallStarted) return false;
@@ -82,6 +96,10 @@ async function checkAuraLatestUpdate(options = {}) {
   auraUpdateCheckPromise = (async () => {
     const currentVersion = app.getVersion();
     const result = await autoUpdater.checkForUpdates();
+    if (auraUpdateRetryTimer) {
+      clearTimeout(auraUpdateRetryTimer);
+      auraUpdateRetryTimer = null;
+    }
     const latestVersion = String(result?.updateInfo?.version || currentVersion);
     if (!result?.isUpdateAvailable) {
       if (auraDownloadedUpdateInfo && auraUpdateInstallRequested) {
@@ -107,7 +125,10 @@ async function checkAuraLatestUpdate(options = {}) {
       latestVersion,
       message:'AURA ' + latestVersion + ' bulundu. İndirme arka planda yapılıyor; tamamlanınca AURA kurulumu otomatik yapıp yeniden başlayacak.'
     };
-  })().finally(() => { auraUpdateCheckPromise = null; });
+  })().catch(error => {
+    scheduleAuraUpdateRetry(error?.message || error);
+    throw error;
+  }).finally(() => { auraUpdateCheckPromise = null; });
 
   return auraUpdateCheckPromise;
 }
@@ -126,6 +147,7 @@ function startAURAUpdater() {
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowDowngrade = false;
+  autoUpdater.allowPrerelease = false;
 
   autoUpdater.on('checking-for-update', () => {
     console.log('[AURA updater] checking for updates');
@@ -161,6 +183,7 @@ function startAURAUpdater() {
   autoUpdater.on('error', (error) => {
     auraUpdateInstallStarted = false;
     console.error('[AURA updater] update error:', error);
+    scheduleAuraUpdateRetry(error?.message || error);
   });
 
   // Check once shortly after startup, then periodically while AURA is open.
@@ -174,7 +197,7 @@ function startAURAUpdater() {
     checkAuraLatestUpdate().catch(error => {
       console.error('[AURA updater] scheduled check failed:', error);
     });
-  }, 6 * 60 * 60 * 1000);
+  }, 2 * 60 * 60 * 1000);
   updateCheckInterval.unref?.();
 }
 // Chromium'un Electron içindeki Web Speech servisinin etkinleştirilmesini destekle.
