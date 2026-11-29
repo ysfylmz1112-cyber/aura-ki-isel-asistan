@@ -54,6 +54,19 @@ test("freshness-sensitive questions activate web research while timeless questio
   assert.match(source, /isFreshnessSensitiveQuestion\(intentValue\)/);
 });
 
+test("WebLLM loads lazily so CDN failures cannot block web research", () => {
+  const importBlock = source.indexOf('async function loadWebLLM()');
+  const topLevelImport = source.indexOf('await import("https://');
+  const localLoader = source.indexOf("await loadWebLLM();");
+  const askStart = source.indexOf("export async function askLocalAI(");
+  const directSearch = source.indexOf('desktopCall("desktop_web_research"', askStart);
+  assert.ok(importBlock > 0, "lazy WebLLM loader must exist");
+  assert.equal(topLevelImport, -1, "there must be no top-level CDN import");
+  assert.ok(localLoader > 0, "local model initialization must load WebLLM on demand");
+  assert.ok(directSearch > askStart, "web research path must be available independently of WebLLM");
+  assert.match(source, /https:\/\/esm\.run\/\@mlc-ai\/web-llm\@0\.2\.89/);
+});
+
 test("web research requests bypass local model tool selection and return source links", () => {
   const askStart = source.indexOf("export async function askLocalAI(");
   const directSearch = source.indexOf('desktopCall("desktop_web_research"', askStart);
