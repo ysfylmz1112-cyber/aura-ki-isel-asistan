@@ -1738,7 +1738,7 @@ function isUpdateRequestIntent(value) {
   // Match explicit update commands only. Words such as "güncelleme tarihleri"
   // in ordinary research requests must not trigger the updater.
   return /^(?:guncelle|update)$/.test(q) ||
-    /\b(?:en\s+son|son|yeni)\s+(?:aura\s+)?(?:surum|versiyon)\b.*\b(?:yukle|indir|guncelle)\b/.test(q) ||
+    /\b(?:en\s+son|son|yeni)\s+(?:aura\s+)?(?:surum|versiyon)\w*.*\b(?:yukle|indir|guncelle)\w*\b/.test(q) ||
     /\baura(?:'yi|’yi|yi)?\s+guncelle\b/.test(q) ||
     /\bguncelleme\s+(?:kontrolu|denetle)\b/.test(q) ||
     /\bupdate\s+(?:aura|app|application)\b/.test(q);
