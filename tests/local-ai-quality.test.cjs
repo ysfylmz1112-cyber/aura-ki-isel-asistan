@@ -218,7 +218,7 @@ test("renderer starts model warmup promptly with a bounded idle wait", () => {
 });
 
 test("AI core version matches the current desktop release", () => {
-  assert.match(source, /const AURA_CORE_VERSION = ['\"]6.4.24['\"]/);
+  assert.match(source, /const AURA_CORE_VERSION = ['\"]6.4.25['\"]/);
 });
 
 test("stream collector emits incremental text and returns a compatible final message", async () => {
