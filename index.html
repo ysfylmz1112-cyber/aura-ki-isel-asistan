@@ -477,6 +477,22 @@ html,body,.app,.main,.workspace,.chatStage,.chatWrap,.chat,.composerArea{
 .qrPanel{background:#fff!important;color:#17191c!important;border:1px solid #e4e6e9!important;box-shadow:0 20px 60px #0002!important}
 .qrUrl{background:#f6f7f8!important;color:#343a40!important;border-color:#e5e7ea!important}
 @media(max-width:900px){.sidebar{display:none!important}}
+/* AURA saved conversations: accessible even when the sidebar is collapsed */
+.historyModal{position:fixed;inset:0;z-index:1200;display:none;place-items:center;padding:18px;background:rgba(20,24,29,.28);backdrop-filter:blur(5px)}
+.historyModal.open{display:grid}
+.historyPanel{width:min(620px,100%);max-height:min(78vh,760px);display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid #e2e5e8;border-radius:16px;background:#fff;color:#17191c;box-shadow:0 24px 80px rgba(0,0,0,.18)}
+.historyHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.historyHead b{display:block;font-size:13px;letter-spacing:.7px}
+.historyHead small{display:block;margin-top:4px;color:#858b94;font-size:11px}
+.historyClose{width:32px;height:32px;border:1px solid #e5e7ea;border-radius:9px;background:#f7f8f9;color:#333;font-size:21px;cursor:pointer}
+.historyModalSearch{width:100%;padding:11px 12px;border:1px solid #e2e5e8;border-radius:9px;background:#fff;color:#17191c;font:inherit;font-size:13px;outline:none}
+.historyModalList{min-height:100px;overflow:auto;display:grid;align-content:start;gap:3px}
+.historyModalList .historyItem{padding:11px!important;border:1px solid transparent;border-radius:9px;cursor:pointer}
+.historyModalList .historyItem:hover{background:#f5f6f7!important;border-color:#eceef0}
+.historyModalList .historyItem b{display:block;color:#252a30!important;font-size:12px!important;white-space:normal;overflow-wrap:anywhere}
+.historyModalList .historyItem small{display:block;color:#777f88!important;font-size:10px!important;line-height:1.45}
+@media(max-width:520px){.historyModal{padding:10px}.historyPanel{padding:14px;max-height:84vh}}
+
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 </style>
@@ -535,6 +551,7 @@ html,body,.app,.main,.workspace,.chatStage,.chatWrap,.chat,.composerArea{
       <div><div class="modelName">AURA</div><div class="modelMeta" id="sub">AURA 6.2 · Yerel yapay zekâ · Hafıza · PC çekirdeği · Telefon · Web · Kod</div></div>
     </div>
     <div class="topActions">
+      <button class="btn" id="historyOpen" title="Kayıtlı sohbetleri aç">◷ Geçmiş</button>
       <button class="btn" id="phoneBtn" title="Telefon kumandası">📱 Telefon</button>
       <div class="status" id="status">● HAZIR</div>
     </div>
@@ -670,6 +687,16 @@ html,body,.app,.main,.workspace,.chatStage,.chatWrap,.chat,.composerArea{
   </section>
 </main>
 </div>
+<div class="historyModal" id="historyModal" aria-hidden="true">
+  <section class="historyPanel" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <header class="historyHead">
+      <div><b id="historyTitle">KAYITLI SOHBETLER</b><small>Önceki konuşmalarını aç veya ara.</small></div>
+      <button class="historyClose" id="historyClose" aria-label="Kapat">×</button>
+    </header>
+    <input id="historyModalSearch" class="historyModalSearch" type="search" placeholder="Sohbetlerde ara..." aria-label="Kayıtlı sohbetlerde ara">
+    <div id="historyModalList" class="historyModalList"><small class="historyEmpty">Sohbetler yükleniyor...</small></div>
+  </section>
+</div>
 <div class="qrModal" id="qrModal" aria-hidden="true">
   <div class="qrPanel">
     <div class="qrHead"><div><b>📱 AURA TELEFON</b><small>Telefonunu aynı Wi‑Fi ağına bağla ve QR'ı okut.</small></div><button class="qrClose" id="qrClose">×</button></div>
@@ -710,6 +737,33 @@ const modeBtn2 = $("codeBtn");
 const modeBadge = $("modeBadge");
 const modeBadgeTop = $("modeBadgeTop");
 const phoneBtn = $("phoneBtn");
+const historyOpenBtn = $("historyOpen");
+const historyModal = $("historyModal");
+const historyModalSearch = $("historyModalSearch");
+const openHistory = () => {
+  historyModal?.classList.add("open");
+  historyModal?.setAttribute("aria-hidden", "false");
+  renderHistory(historyModalSearch?.value || "");
+  historyModalSearch?.focus();
+};
+historyOpenBtn?.addEventListener("click", openHistory);
+$("historyClose")?.addEventListener("click", () => {
+  historyModal?.classList.remove("open");
+  historyModal?.setAttribute("aria-hidden", "true");
+});
+historyModal?.addEventListener("click", event => {
+  if (event.target === historyModal) {
+    historyModal.classList.remove("open");
+    historyModal.setAttribute("aria-hidden", "true");
+  }
+});
+historyModalSearch?.addEventListener("input", () => renderHistory(historyModalSearch.value));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && historyModal?.classList.contains("open")) {
+    historyModal.classList.remove("open");
+    historyModal.setAttribute("aria-hidden", "true");
+  }
+});
 
 let history = [];
 try {
@@ -1170,11 +1224,12 @@ function showSavedConversation(item) {
 
 async function renderHistory(query = "") {
   const requestId = ++historyRenderRequest;
+  const search = String(query || "").trim();
   let items = [];
   if (hasDesktopAgent()) {
     try {
       const result = await callDesktop("desktop_conversation_search", {
-        query: String(query || "").trim(),
+        query: search,
         maxResults: 50
       });
       items = Array.isArray(result?.items) ? result.items : [];
@@ -1185,22 +1240,29 @@ async function renderHistory(query = "") {
   }
   if (requestId !== historyRenderRequest) return;
   if (!hasDesktopAgent()) {
-    const q = String(query || "").toLocaleLowerCase("tr-TR").trim();
+    const q = search.toLocaleLowerCase("tr-TR");
     items = history.filter(item => !q || (String(item.q || "") + " " + String(item.a || "")).toLocaleLowerCase("tr-TR").includes(q))
       .slice(0, 50)
       .map(item => ({ user: item.q, assistant: item.a, at: item.time ? new Date(item.time).toISOString() : "" }));
   }
   countEl.textContent = String(items.length);
-  historyEl.innerHTML = items.map((item, i) => {
+  const markup = items.map((item, i) => {
     const date = item.at ? new Date(item.at).toLocaleDateString("tr-TR", { day: "2-digit", month: "short" }) : "";
-    const preview = String(item.assistant || "").replace(/\s+/g, " ").slice(0, 90);
+    const preview = String(item.assistant || "").replace(/\\s+/g, " ").slice(0, 90);
     return '<div class="historyItem" data-i="' + i + '"><b>' +
       esc(item.user || "İsimsiz sohbet") + '</b><small>' +
       esc(date + (date && preview ? " · " : "") + preview) + '</small></div>';
   }).join("") || '<small class="historyEmpty">Kayıtlı sohbet bulunamadı.</small>';
 
-  historyEl.querySelectorAll(".historyItem").forEach((node) => {
-    node.addEventListener("click", () => showSavedConversation(items[Number(node.dataset.i)]));
+  [historyEl, $("historyModalList")].filter(Boolean).forEach(list => {
+    list.innerHTML = markup;
+    list.querySelectorAll(".historyItem").forEach(node => {
+      node.addEventListener("click", () => {
+        showSavedConversation(items[Number(node.dataset.i)]);
+        $("historyModal")?.classList.remove("open");
+        $("historyModal")?.setAttribute("aria-hidden", "true");
+      });
+    });
   });
 }
 
