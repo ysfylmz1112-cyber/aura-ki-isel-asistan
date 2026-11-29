@@ -25,7 +25,7 @@ try {
 }
 const { CreateMLCEngine, prebuiltAppConfig } = webllmModule;
 
-const CHAT_MODEL_ID = "Qwen2.5-3B-Instruct-q4f16_1-MLC";
+const CHAT_MODEL_ID = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
 // 3B genel sohbet modeli, Türkçe bilgi yanıtlarında daha yüksek kalite için kullanılır.
 // Kod görevleri ayrı ve daha hafif Coder modeliyle devam eder.
 const CODE_MODEL_ID = "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC";
