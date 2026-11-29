@@ -16,14 +16,44 @@ function isDriveListRequest(q) {
 // Eski renderer/inline script sürümleri bu fonksiyonu globalden çağırabiliyor.
 // Modül içinde de globalde de aynı güvenli sürücü algılama fonksiyonunu kullan.
 globalThis.isDriveListRequest = isDriveListRequest;
-let webllmModule;
-try {
-  webllmModule = await import("https://esm.sh/@mlc-ai/web-llm@0.2.85");
-} catch (primaryError) {
-  console.warn("[AURA] Primary WebLLM CDN failed; trying jsDelivr fallback.", primaryError);
-  webllmModule = await import("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.85/+esm");
+let CreateMLCEngine = null;
+let prebuiltAppConfig = null;
+let webllmLoadPromise = null;
+
+// WebLLM yalnızca gerçekten yerel model gerektiğinde yüklenir.
+// Böylece CDN erişimi başarısız olsa bile internet araştırması ve masaüstü araçları çalışır.
+async function loadWebLLM() {
+  if (CreateMLCEngine && prebuiltAppConfig) return;
+  if (!webllmLoadPromise) {
+    webllmLoadPromise = (async () => {
+      const sources = [
+        "https://esm.sh/@mlc-ai/web-llm@0.2.89",
+        "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm",
+        "https://esm.run/@mlc-ai/web-llm@0.2.89"
+      ];
+      let lastError = null;
+      for (const source of sources) {
+        try {
+          const module = await import(source);
+          if (typeof module.CreateMLCEngine !== "function" || !module.prebuiltAppConfig) {
+            throw new Error("WebLLM modülü beklenen dışa aktarımları sağlamadı.");
+          }
+          CreateMLCEngine = module.CreateMLCEngine;
+          prebuiltAppConfig = module.prebuiltAppConfig;
+          return;
+        } catch (error) {
+          lastError = error;
+          console.warn("[AURA] WebLLM kaynağı yüklenemedi:", source, error);
+        }
+      }
+      throw new Error("Yerel AI modülü yüklenemedi. İnternet bağlantısını ve CDN erişimini kontrol et. " + String(lastError?.message || lastError || ""));
+    })().catch(error => {
+      webllmLoadPromise = null;
+      throw error;
+    });
+  }
+  await webllmLoadPromise;
 }
-const { CreateMLCEngine, prebuiltAppConfig } = webllmModule;
 
 const CHAT_MODEL_ID = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
 // 3B genel sohbet modeli, Türkçe bilgi yanıtlarında daha yüksek kalite için kullanılır.
@@ -33,7 +63,7 @@ const CODE_LARGE_MODEL_ID = "Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC";
 const CODE_FALLBACK_MODEL_ID = CODE_MODEL_ID;
 const WEB_MODEL_ID = CHAT_MODEL_ID;
 const DESKTOP_MODEL_ID = CHAT_MODEL_ID;
-const AURA_CORE_VERSION = '6.4.21';
+const AURA_CORE_VERSION = '6.4.22';
 
 function desktopAvailable() {
   return !!globalThis.auraDesktop?.isDesktop;
@@ -956,6 +986,8 @@ async function ensureLocalAI(mode = "chat", onProgress = () => {}) {
       return engine;
     }
   }
+
+  await loadWebLLM();
 
   const config = {
     // Use IndexedDB instead of CacheStorage. This avoids CacheStorage.open failures
