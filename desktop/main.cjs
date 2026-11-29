@@ -2119,77 +2119,117 @@ function decodeSearchXml(value) {
     .replace(/&#x([\da-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16)));
 }
 
+function cleanResearchQuery(query) {
+  return String(query||'')
+    .replace(/https?:\/\/\S+/gi,' ')
+    .replace(/(?:internetten|internette|webde)\s+(?:araştır|arastir|ara|kontrol et)/gi,' ')
+    .replace(/(?:araştır|arastir|ara|kaynak(?:ları|lari)?\s+göster|kaynak bağlantılarını ekle|en az \d+ kaynak(?: göster)?)/gi,' ')
+    .replace(/\s+/g,' ').replace(/^[\s,;:.!?-]+|[\s,;:.!?-]+$/g,'').trim().slice(0,220);
+}
+
+function researchQueryVariants(query) {
+  const q=cleanResearchQuery(query);
+  if(!q) return [];
+  const today=new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'});
+  const normalized=q.toLocaleLowerCase('tr-TR');
+  if(/\b(dolar|usd|euro|eur|sterlin|gbp|döviz|doviz|kur)\b/.test(normalized)){
+    return [...new Set([
+      q+' Türkiye USD TRY '+today,
+      'USD TRY döviz kuru Türkiye '+today,
+      'site:tcmb.gov.tr gösterge niteliğindeki merkez bankası kurları USD',
+      'dolar kuru bugün Türkiye USD TRY'
+    ])].slice(0,4);
+  }
+  return [...new Set([q,q+' güncel',q+' resmi kaynak'])].slice(0,3);
+}
+
+function normalizeResearchToken(value) {
+  let token=String(value||'').toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/\p{M}/gu,'').replace(/ı/g,'i').replace(/[^a-z0-9]/g,'');
+  const suffixes=['larindan','lerinden','larinin','lerinin','larina','lerine','larini','lerini','lardan','lerden','larda','lerde','unun','unu','ünü','ını','ini','dan','den','yla','yle','lar','ler','nin','nın','nun','nün','ina','ine','una','une','nda','nde','ta','te','da','de','i','ı','u','ü'];
+  for(const suffix of suffixes){if(token.length>suffix.length+2&&token.endsWith(suffix)){token=token.slice(0,-suffix.length);break;}}
+  return token;
+}
+
+function scoreResearchResult(query,item) {
+  const title=String(item?.title||'');
+  const snippet=String(item?.snippet||item?.description||'');
+  const url=String(item?.url||'');
+  const haystack=(title+' '+snippet+' '+url).toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/\p{M}/gu,'').replace(/ı/g,'i');
+  const normalizedQuery=cleanResearchQuery(query).toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/\p{M}/gu,'').replace(/ı/g,'i');
+  const isCurrency=/\b(dolar|usd|euro|eur|sterlin|gbp|doviz|kur)\b/.test(normalizedQuery);
+  if(isCurrency){
+    const currencyMatch=/\b(usd|dolar|dollar|eur|euro|gbp|sterlin|pound)\b/.test(haystack);
+    const rateMatch=/\b(try|tl|lira|kur|rate|exchange|doviz|currency|tcmb|merkez bankasi)\b/.test(haystack);
+    if(!currencyMatch||!rateMatch) return -1;
+  }
+  const stop=new Set(['bugun','bugunku','guncel','en','son','nedir','ne','kac','tl','icin','hakkinda','ara','arastir','internet','internetten','kaynak','goster','ekle','ve','ile','the','for','today','current','latest']);
+  const tokens=[...new Set(normalizedQuery.split(/[^a-z0-9]+/).map(normalizeResearchToken).filter(x=>x.length>2&&!stop.has(x)))];
+  if(!tokens.length) return isCurrency?2:0;
+  const titleText=title.toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/\p{M}/gu,'').replace(/ı/g,'i');
+  let score=0;
+  for(const token of tokens){if(titleText.includes(token))score+=3;else if(haystack.includes(token))score+=1;}
+  if(isCurrency&&/tcmb\.gov\.tr|doviz\.com|investing\.com|bloomberght\.com|xe\.com|foreks\.com/i.test(url))score+=2;
+  return score;
+}
+
 async function searchBingRss(query,maxResults=10) {
-  const url='https://www.bing.com/search?format=rss&q='+encodeURIComponent(String(query||'').trim());
+  const url='https://www.bing.com/search?format=rss&mkt=tr-TR&q='+encodeURIComponent(String(query||'').trim());
   const response=await fetch(url,{
-    headers:{'User-Agent':'Mozilla/5.0 (compatible; AURA/6.4.23; +https://github.com/ysfylmz1112-cyber/aura-ki-isel-asistan)'},
+    headers:{'User-Agent':'Mozilla/5.0 (compatible; AURA/6.4.24; +https://github.com/ysfylmz1112-cyber/aura-ki-isel-asistan)','Accept-Language':'tr-TR,tr;q=0.9,en;q=0.8'},
     signal:AbortSignal.timeout(10000)
   });
-  if(!response.ok) throw new Error('Yedek arama HTTP '+response.status);
+  if(!response.ok)throw new Error('Yedek arama HTTP '+response.status);
   const xml=await response.text();
   const items=[...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0,Math.max(1,Math.min(20,maxResults)));
   return items.map(match=>{
     const block=match[1];
-    const read=tag=>{
-      const found=block.match(new RegExp('<'+tag+'\\b[^>]*>([\\s\\S]*?)<\\/'+tag+'>','i'));
-      return found?decodeSearchXml(found[1]).trim():'';
-    };
+    const read=tag=>{const found=block.match(new RegExp('<'+tag+'\\b[^>]*>([\\s\\S]*?)<\\/'+tag+'>','i'));return found?decodeSearchXml(found[1]).trim():'';};
     return {title:read('title'),url:read('link'),snippet:read('description')};
   }).filter(item=>item.title&&/^https?:\/\//i.test(item.url));
 }
 
 async function webResearch(query,maxResults=12) {
-  const q=String(query||'').trim();
-  if(!q || q.length>300) throw new Error('Geçersiz araştırma sorgusu.');
-  const queries=[q,q+' güncel',q+' official'];
-  const seen=new Set();
-  const results=[];
-  const batches=await Promise.allSettled(queries.map(variant=>search(variant)));
+  const original=String(query||'').trim();
+  const q=cleanResearchQuery(original);
+  if(!q||q.length>300)throw new Error('Geçersiz araştırma sorgusu.');
+  const queries=researchQueryVariants(original);
   const limit=Math.max(4,Math.min(24,Number(maxResults)||12));
-  for(let index=0;index<batches.length;index++){
-    const batch=batches[index];
-    if(batch.status!=='fulfilled') continue;
-    for(const item of (batch.value?.results||[])){
-      const url=String(item?.url||item?.link||'');
-      const key=(url||String(item?.title||'')).toLowerCase();
-      if(!key||seen.has(key)) continue;
-      seen.add(key);
-      results.push({title:String(item?.title||'').slice(0,220),url,snippet:String(item?.description||'').slice(0,500),query:queries[index]});
-      if(results.length>=limit) break;
-    }
-    if(results.length>=limit) break;
+  const candidates=[];
+  const errors=[];
+  const add=(item,source,variant)=>{
+    const url=String(item?.url||item?.link||'').trim();
+    if(!/^https?:\/\//i.test(url))return;
+    candidates.push({title:String(item?.title||'').slice(0,220),url,snippet:String(item?.snippet||item?.description||'').slice(0,500),query:variant,source});
+  };
+  const ddg=await Promise.allSettled(queries.map(variant=>search(variant)));
+  for(let i=0;i<ddg.length;i++){
+    if(ddg[i].status==='rejected'){errors.push('DuckDuckGo: '+String(ddg[i].reason?.message||ddg[i].reason));continue;}
+    for(const item of (ddg[i].value?.results||[]))add(item,'DuckDuckGo',queries[i]);
   }
+  const rank=()=>{
+    const seen=new Set();
+    return candidates.map(item=>({...item,relevance:scoreResearchResult(q,item)}))
+      .filter(item=>item.relevance>=1)
+      .sort((a,b)=>b.relevance-a.relevance)
+      .filter(item=>{const key=item.url.toLowerCase().replace(/\/$/,'');if(seen.has(key))return false;seen.add(key);return true;});
+  };
+  let ranked=rank();
   let fallbackUsed=false;
-  if(results.length===0){
+  if(ranked.length<Math.min(3,limit)){
     fallbackUsed=true;
-    try{
-      const backup=await searchBingRss(q,limit);
-      for(const item of backup){
-        const key=item.url.toLowerCase();
-        if(seen.has(key)) continue;
-        seen.add(key);
-        results.push({...item,query:q,source:'Bing RSS'});
-        if(results.length>=limit) break;
-      }
-    }catch(error){
-      console.warn('[AURA web] DuckDuckGo and Bing fallback failed:',error?.message||error);
+    const bing=await Promise.allSettled(queries.map(variant=>searchBingRss(variant,10)));
+    for(let i=0;i<bing.length;i++){
+      if(bing[i].status==='rejected'){errors.push('Bing RSS: '+String(bing[i].reason?.message||bing[i].reason));continue;}
+      for(const item of bing[i].value)add(item,'Bing RSS',queries[i]);
     }
+    ranked=rank();
   }
-  return {query:q,searches:queries,results,fallbackUsed};
+  return {query:q,searches:queries,results:ranked.slice(0,limit).map(({relevance,...item})=>item),fallbackUsed,discardedResults:candidates.length-ranked.length,errors:errors.slice(0,4)};
 }
 
 async function webSearch(query) {
-  const q=String(query||'').trim();
-  if (!q || q.length>300) throw new Error('Geçersiz arama sorgusu.');
-  try{
-    const result=await search(q);
-    const results=(result.results||[]).slice(0,8).map(x=>({title:x.title,url:x.url||x.link||'',snippet:x.description||''}));
-    if(results.length) return {query:q,results,fallbackUsed:false};
-  }catch(error){
-    console.warn('[AURA web] primary search failed:',error?.message||error);
-  }
-  const results=await searchBingRss(q,8);
-  return {query:q,results,fallbackUsed:true};
+  const research=await webResearch(query,8);
+  return {query:research.query,results:research.results,fallbackUsed:research.fallbackUsed,discardedResults:research.discardedResults};
 }
 async function fetchWebPage(url) {
   if (!safeUrl(url)) throw new Error('Sadece HTTP/HTTPS adreslerine izin veriliyor.');
