@@ -2110,46 +2110,86 @@ async function openExternalUrl(url) {
   return {ok:true,url};
 }
 
+function decodeSearchXml(value) {
+  return String(value||'')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
+    .replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>')
+    .replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'")
+    .replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16)));
+}
+
+async function searchBingRss(query,maxResults=10) {
+  const url='https://www.bing.com/search?format=rss&q='+encodeURIComponent(String(query||'').trim());
+  const response=await fetch(url,{
+    headers:{'User-Agent':'Mozilla/5.0 (compatible; AURA/6.4.23; +https://github.com/ysfylmz1112-cyber/aura-ki-isel-asistan)'},
+    signal:AbortSignal.timeout(10000)
+  });
+  if(!response.ok) throw new Error('Yedek arama HTTP '+response.status);
+  const xml=await response.text();
+  const items=[...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0,Math.max(1,Math.min(20,maxResults)));
+  return items.map(match=>{
+    const block=match[1];
+    const read=tag=>{
+      const found=block.match(new RegExp('<'+tag+'\\b[^>]*>([\\s\\S]*?)<\\/'+tag+'>','i'));
+      return found?decodeSearchXml(found[1]).trim():'';
+    };
+    return {title:read('title'),url:read('link'),snippet:read('description')};
+  }).filter(item=>item.title&&/^https?:\/\//i.test(item.url));
+}
+
 async function webResearch(query,maxResults=12) {
   const q=String(query||'').trim();
   if(!q || q.length>300) throw new Error('Geçersiz araştırma sorgusu.');
-  const queries=[
-    q,
-    q+' güncel',
-    q+' official',
-  ];
+  const queries=[q,q+' güncel',q+' official'];
   const seen=new Set();
   const results=[];
-  // Search variants concurrently so a single slow query does not serialize the whole research.
   const batches=await Promise.allSettled(queries.map(variant=>search(variant)));
   const limit=Math.max(4,Math.min(24,Number(maxResults)||12));
   for(let index=0;index<batches.length;index++){
     const batch=batches[index];
     if(batch.status!=='fulfilled') continue;
-    const variant=queries[index];
     for(const item of (batch.value?.results||[])){
       const url=String(item?.url||item?.link||'');
       const key=(url||String(item?.title||'')).toLowerCase();
       if(!key||seen.has(key)) continue;
       seen.add(key);
-      results.push({
-        title:String(item?.title||'').slice(0,220),
-        url,
-        snippet:String(item?.description||'').slice(0,500),
-        query:variant
-      });
+      results.push({title:String(item?.title||'').slice(0,220),url,snippet:String(item?.description||'').slice(0,500),query:queries[index]});
       if(results.length>=limit) break;
     }
     if(results.length>=limit) break;
   }
-  return {query:q,searches:queries,results};
+  let fallbackUsed=false;
+  if(results.length===0){
+    fallbackUsed=true;
+    try{
+      const backup=await searchBingRss(q,limit);
+      for(const item of backup){
+        const key=item.url.toLowerCase();
+        if(seen.has(key)) continue;
+        seen.add(key);
+        results.push({...item,query:q,source:'Bing RSS'});
+        if(results.length>=limit) break;
+      }
+    }catch(error){
+      console.warn('[AURA web] DuckDuckGo and Bing fallback failed:',error?.message||error);
+    }
+  }
+  return {query:q,searches:queries,results,fallbackUsed};
 }
 
 async function webSearch(query) {
   const q=String(query||'').trim();
   if (!q || q.length>300) throw new Error('Geçersiz arama sorgusu.');
-  const result=await search(q);
-  return {query:q,results:(result.results||[]).slice(0,8).map(x=>({title:x.title,url:x.url||x.link||'',snippet:x.description||''}))};
+  try{
+    const result=await search(q);
+    const results=(result.results||[]).slice(0,8).map(x=>({title:x.title,url:x.url||x.link||'',snippet:x.description||''}));
+    if(results.length) return {query:q,results,fallbackUsed:false};
+  }catch(error){
+    console.warn('[AURA web] primary search failed:',error?.message||error);
+  }
+  const results=await searchBingRss(q,8);
+  return {query:q,results,fallbackUsed:true};
 }
 async function fetchWebPage(url) {
   if (!safeUrl(url)) throw new Error('Sadece HTTP/HTTPS adreslerine izin veriliyor.');
