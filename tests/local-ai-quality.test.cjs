@@ -48,7 +48,7 @@ test("freshness-sensitive questions activate web research while timeless questio
   for (const phrase of ["Fotosentez nedir?", "Pisagor teoremi nasıl çalışır?", "Bir üçgenin alanı nasıl hesaplanır?"]) {
     assert.equal(freshnessSandbox.isFreshnessSensitiveQuestion(phrase), false, phrase);
   }
-  assert.match(source, /isFreshnessSensitiveQuestion\\(intentValue\\)/);
+  assert.match(source, /isFreshnessSensitiveQuestion\(intentValue\)/);
 });
 
 test("update commands are routed deterministically without relying on model tool calls", () => {
