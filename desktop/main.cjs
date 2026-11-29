@@ -2166,7 +2166,7 @@ function scoreResearchResult(query,item) {
   const tokens=[...new Set(normalizedQuery.split(/[^a-z0-9]+/).map(normalizeResearchToken).filter(x=>x.length>2&&!stop.has(x)))];
   if(!tokens.length) return isCurrency?2:0;
   const titleText=title.toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/\p{M}/gu,'').replace(/ı/g,'i');
-  let score=0;
+  let score=isCurrency?2:0;
   for(const token of tokens){if(titleText.includes(token))score+=3;else if(haystack.includes(token))score+=1;}
   if(isCurrency&&/tcmb\.gov\.tr|doviz\.com|investing\.com|bloomberght\.com|xe\.com|foreks\.com/i.test(url))score+=2;
   return score;
