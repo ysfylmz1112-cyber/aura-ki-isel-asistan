@@ -525,3 +525,15 @@ test("currency relevance filter rejects unrelated game results", () => {
   assert.ok(sandbox.scoreResearchResult("Bugünkü dolar kurunu", {title:"Sprunki Game online",snippet:"Play free game",url:"https://sprunkin.com"}) < 0);
   assert.ok(sandbox.scoreResearchResult("Bugünkü dolar kurunu", {title:"USD TRY exchange rate today",snippet:"US Dollar to Turkish Lira",url:"https://example.com"}) >= 1);
 });
+
+
+test("research formatter warns when fewer than three independent domains are available", () => {
+  const answer = researchSandbox.formatWebResearchAnswer("Bugünkü dolar kuru, en az 3 kaynak göster", {
+    results: [
+      {title:"Kaynak bir",snippet:"Kur bilgisi",url:"https://www.example.com/a"},
+      {title:"Kaynak iki",snippet:"Başka sayfa",url:"https://example.com/b"}
+    ]
+  });
+  assert.match(answer, /Araştırma eksik/);
+  assert.match(answer, /1 farklı alan adından/);
+});
