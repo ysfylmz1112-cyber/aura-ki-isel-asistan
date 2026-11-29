@@ -1951,8 +1951,6 @@ export async function askLocalAI(message, history = [], onProgress = () => {}, e
     }
   }
 
-  const localEngine = await ensureLocalAI(effectiveMode,onProgress);
-
   // Güncel veya açıkça internet araştırması istenen soruları yerel modele araç seçtirmeden doğrudan web araştırmasına gönder.
   // Böylece modelin araç JSON'u üretmesini beklemeyiz; kaynaklar doğrudan ve hızlı döner.
   const normalizedIntent = String(intentValue || "").toLocaleLowerCase("tr-TR");
@@ -1970,6 +1968,8 @@ export async function askLocalAI(message, history = [], onProgress = () => {}, e
       return "İnternet araştırması tamamlanamadı: " + String(error?.message || error) + "\nGüncel bilgi uydurmadım.";
     }
   }
+
+  const localEngine = await ensureLocalAI(effectiveMode,onProgress);
 
   const memoryItems = compactMemory(memory, intentValue);
   let memoryContext = memoryItems.length
