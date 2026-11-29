@@ -1073,6 +1073,32 @@ function isFreshnessSensitiveQuestion(value) {
   return /\b(?:bugun|su an|simdiki|guncel|en son|son dakika|son gelisme|son durum|bu hafta|bu ay|bu yil|2026|fiyat\w*|kac tl|ne kadar|kur\w*|doviz|faiz\w*|haber\w*|surum\w*|versiyon\w*|yayinlandi|cikti mi|mevcut mu|acik mi|kim kazandi|mac sonucu|puan durumu|takvim|programi|latest|current|today|right now|price|release|version|breaking news)\b/.test(q);
 }
 
+function formatWebResearchAnswer(query, research) {
+  const results = Array.isArray(research?.results) ? research.results : [];
+  const seen = new Set();
+  const items = [];
+  for (const item of results) {
+    const title = String(item?.title || "Kaynak").trim().slice(0, 180);
+    const snippet = String(item?.snippet || "").trim().slice(0, 420);
+    const url = String(item?.url || "").trim();
+    if (!snippet && !url) continue;
+    if (url && !/^https?:\/\//i.test(url)) continue;
+    const key = (url || title).toLocaleLowerCase("tr-TR");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push({ title, snippet, url });
+    if (items.length >= 7) break;
+  }
+  if (!items.length) return "İnternet araması tamamlandı ancak kullanılabilir kaynak sonucu bulunamadı. Soruyu biraz daha açık yazarak tekrar deneyebilirsin.";
+  const date = new Date().toLocaleDateString("tr-TR");
+  const body = items.map((item, index) => {
+    const safeTitle = item.title.replace(/[\[\]]/g, "");
+    const source = item.url ? "Kaynak: [" + safeTitle + "](" + item.url + ")" : safeTitle;
+    return (index + 1) + ". **" + item.title + "**\n" + (item.snippet || "Arama sonucunda kısa açıklama bulunamadı.") + "\n" + source;
+  }).join("\n\n");
+  return "**İnternet araştırması** · " + date + "\nSoru: " + query + "\n\n" + body + "\n\n_Not: Bu tarih arama tarihidir; kaynak sayfaların yayın tarihi ayrıca doğrulanmalıdır._";
+}
+
 function resolveAnswerTokenBudget(message, mode = "chat") {
   if (mode === "background-code") return 650;
   if (mode === "code") return 1000;
@@ -1927,6 +1953,24 @@ export async function askLocalAI(message, history = [], onProgress = () => {}, e
 
   const localEngine = await ensureLocalAI(effectiveMode,onProgress);
 
+  // Güncel veya açıkça internet araştırması istenen soruları yerel modele araç seçtirmeden doğrudan web araştırmasına gönder.
+  // Böylece modelin araç JSON'u üretmesini beklemeyiz; kaynaklar doğrudan ve hızlı döner.
+  const normalizedIntent = String(intentValue || "").toLocaleLowerCase("tr-TR");
+  const webResearchIntent = !gameDevelopmentIntent && (
+    isFreshnessSensitiveQuestion(intentValue) ||
+    /internet(?:ten|te)?|internette ara|webde ara|araştır|arastir|kaynak(?:ları|lari)? göster|kaynaklardan kontrol/.test(normalizedIntent)
+  );
+  if (webResearchIntent && desktopAvailable()) {
+    onProgress({ stage:"research", text:"İnternette kaynaklar aranıyor..." });
+    try {
+      const research = await desktopCall("desktop_web_research", { query: intentValue.slice(0, 300), maxResults: 7 });
+      onProgress({ stage:"research", text:"Kaynaklar bulundu; sonuçlar düzenleniyor..." });
+      return formatWebResearchAnswer(intentValue, research);
+    } catch (error) {
+      return "İnternet araştırması tamamlanamadı: " + String(error?.message || error) + "\nGüncel bilgi uydurmadım.";
+    }
+  }
+
   const memoryItems = compactMemory(memory, intentValue);
   let memoryContext = memoryItems.length
     ? "\nİLGİLİ KALICI HAFIZA:\n" + JSON.stringify(memoryItems)
@@ -1999,7 +2043,7 @@ export async function askLocalAI(message, history = [], onProgress = () => {}, e
     let firstTokenAt = null;
     let latestPartialText = "";
     try {
-      const inferenceTimeout = effectiveMode === "background-code" ? 480000 : (codeLikeMode ? 360000 : 300000);
+      const inferenceTimeout = effectiveMode === "background-code" ? 360000 : (codeLikeMode ? 240000 : 60000);
       response = await runChatCompletionWithTimeout(localEngine, {
         messages,
         temperature:codeLikeMode?0.16:0.25,
@@ -2085,7 +2129,7 @@ export async function askLocalAI(message, history = [], onProgress = () => {}, e
     // models can produce fluent but irrelevant examples; ask the same model to
     // correct factual mismatches before the answer reaches the user.
     const draftTextForReview = readAssistantText(assistantMessage);
-    if (!wantsTools && !codeLikeMode && shouldReviewAnswer(value, draftTextForReview) && round === 0) {
+    if (!wantsTools && !codeLikeMode && /kontrol et|doğrula|dogrula|emin misin|cevabını denetle|cevabini denetle/i.test(value) && shouldReviewAnswer(value, draftTextForReview) && round === 0) {
       try {
         const draftText = readAssistantText(assistantMessage);
         const reviewResponse = await runChatCompletionWithTimeout(localEngine, {
