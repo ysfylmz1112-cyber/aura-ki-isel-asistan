@@ -1304,7 +1304,7 @@ function toolDirectoryPrompt(query = "", mode = "chat") {
     "desktop_memory_save","desktop_memory_search","desktop_memory_list","desktop_memory_forget",
     "desktop_conversation_search","desktop_memory_clear"
   ]);
-  if(/en son sürüm|en son surum|güncelle|guncelle|update|yeni sürüm|yeni surum/.test(q)) add(["desktop_update_latest"]);
+  if(isUpdateRequestIntent(q)) add(["desktop_update_latest"]);
   if(/hatırlat|hatirlat|alarm/.test(q)) add(["desktop_reminder_create","desktop_reminder_list","desktop_reminder_cancel"]);
   if(/pano|clipboard/.test(q)) add(["desktop_clipboard_read","desktop_clipboard_write"]);
   if(/ekran görüntüsü|ekran goruntusu|screenshot/.test(q)) add(["desktop_capture_screen"]);
@@ -1733,10 +1733,16 @@ function isExplicitVideoCreationIntent(value) {
 }
 
 function isUpdateRequestIntent(value) {
-  const q = String(value || "").toLocaleLowerCase("tr-TR").trim();
-  return /(?:en\\s+son|son|yeni|güncel|guncel).{0,36}(?:sürüm|surum|yükle|yukle|indir|güncelle|guncelle)|(?:aura(?:'yı|’yı|yi)?\\s*)?(?:güncelle|guncelle)|güncelleme\\s+(?:kontrol|denetle)|update\\s+(?:aura|app|application)/i.test(q);
+  const q = String(value || "").toLocaleLowerCase("tr-TR").normalize("NFKD")
+    .replace(/\p{M}/gu, "").replace(/ı/g, "i").trim();
+  // Match explicit update commands only. Words such as "güncelleme tarihleri"
+  // in ordinary research requests must not trigger the updater.
+  return /^(?:guncelle|update)$/.test(q) ||
+    /\b(?:en\s+son|son|yeni)\s+(?:aura\s+)?(?:surum|versiyon)\b.*\b(?:yukle|indir|guncelle)\b/.test(q) ||
+    /\baura(?:'yi|’yi|yi)?\s+guncelle\b/.test(q) ||
+    /\bguncelleme\s+(?:kontrolu|denetle)\b/.test(q) ||
+    /\bupdate\s+(?:aura|app|application)\b/.test(q);
 }
-
 
 function extractVideoTopic(brief, fallbackTopic) {
   const text = String(brief || "").replace(/\\r/g, "");
