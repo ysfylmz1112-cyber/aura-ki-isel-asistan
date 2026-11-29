@@ -1108,6 +1108,7 @@ function isFreshnessSensitiveQuestion(value) {
 function formatWebResearchAnswer(query, research) {
   const results = Array.isArray(research?.results) ? research.results : [];
   const seen = new Set();
+  const seenDomains = new Set();
   const items = [];
   for (const item of results) {
     const title = String(item?.title || "Kaynak").trim().slice(0, 180);
@@ -1117,8 +1118,12 @@ function formatWebResearchAnswer(query, research) {
     if (url && !/^https?:\/\//i.test(url)) continue;
     const key = (url || title).toLocaleLowerCase("tr-TR");
     if (seen.has(key)) continue;
+    let domain = "";
+    try { domain = new URL(url).hostname.toLocaleLowerCase("tr-TR").replace(/^www\./, ""); } catch {}
+    if (domain && seenDomains.has(domain)) continue;
     seen.add(key);
-    items.push({ title, snippet, url });
+    if (domain) seenDomains.add(domain);
+    items.push({ title, snippet, url, domain });
     if (items.length >= 7) break;
   }
   if (!items.length) return "İnternet araması tamamlandı ancak kullanılabilir kaynak sonucu bulunamadı. Soruyu biraz daha açık yazarak tekrar deneyebilirsin.";
@@ -1128,7 +1133,11 @@ function formatWebResearchAnswer(query, research) {
     const source = item.url ? "Kaynak: [" + safeTitle + "](" + item.url + ")" : safeTitle;
     return (index + 1) + ". **" + item.title + "**\n" + (item.snippet || "Arama sonucunda kısa açıklama bulunamadı.") + "\n" + source;
   }).join("\n\n");
-  return "**İnternet araştırması** · " + date + "\nSoru: " + query + "\n\n" + body + "\n\n_Not: Bu tarih arama tarihidir; kaynak sayfaların yayın tarihi ayrıca doğrulanmalıdır._";
+  const needsThree = /en az 3 kaynak|en az üç kaynak/i.test(String(query || ""));
+  const sourceWarning = needsThree && items.length < 3
+    ? "\n\n**Araştırma eksik:** Yalnızca " + items.length + " farklı alan adından kaynak doğrulanabildi. En az 3 bağımsız kaynak bulunamadığı için sonuç kesinleştirilmedi."
+    : "";
+  return "**İnternet araştırması** · " + date + "\nSoru: " + query + "\n\n" + body + sourceWarning + "\n\n_Not: Bu tarih arama tarihidir; kaynak sayfaların yayın tarihi ayrıca doğrulanmalıdır._";
 }
 
 function resolveAnswerTokenBudget(message, mode = "chat") {
