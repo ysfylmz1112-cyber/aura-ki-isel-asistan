@@ -1069,8 +1069,8 @@ function compactLongUserRequest(text, maxChars = 6000) {
 
 function isFreshnessSensitiveQuestion(value) {
   const q = String(value || "").toLocaleLowerCase("tr-TR")
-    .normalize("NFKD").replace(/\\p{M}/gu, "").replace(/ı/g, "i");
-  return /\\b(?:bugun|su an|simdiki|guncel|en son|son dakika|son gelisme|son durum|bu hafta|bu ay|bu yil|2026|fiyat\\w*|kac tl|ne kadar|kur\\w*|doviz|faiz\\w*|haber\\w*|surum\\w*|versiyon\\w*|yayinlandi|cikti mi|mevcut mu|acik mi|kim kazandi|mac sonucu|puan durumu|takvim|programi|latest|current|today|right now|price|release|version|breaking news)\\b/.test(q);
+    .normalize("NFKD").replace(/\p{M}/gu, "").replace(/ı/g, "i");
+  return /\b(?:bugun|su an|simdiki|guncel|en son|son dakika|son gelisme|son durum|bu hafta|bu ay|bu yil|2026|fiyat\w*|kac tl|ne kadar|kur\w*|doviz|faiz\w*|haber\w*|surum\w*|versiyon\w*|yayinlandi|cikti mi|mevcut mu|acik mi|kim kazandi|mac sonucu|puan durumu|takvim|programi|latest|current|today|right now|price|release|version|breaking news)\b/.test(q);
 }
 
 function resolveAnswerTokenBudget(message, mode = "chat") {
