@@ -21,6 +21,7 @@ const streamHelpers = extract("async function collectChatCompletionStream(", "\n
 
 const updateIntentHelper = extract("function isUpdateRequestIntent(", "\nfunction extractVideoTopic");
 const freshnessHelper = extract("function isFreshnessSensitiveQuestion(", "\nfunction resolveAnswerTokenBudget");
+const researchHelper = extract("function formatWebResearchAnswer(", "\nfunction resolveAnswerTokenBudget");
 const videoIntentHelper = extract("function isExplicitVideoCreationIntent(", "\nfunction isUpdateRequestIntent");
 const helpers = [
   extract("function compactMemory(", "\nfunction toolDirectoryPrompt"),
@@ -34,6 +35,8 @@ const updateSandbox = {};
 vm.runInNewContext(updateIntentHelper + "\nthis.isUpdateRequestIntent = isUpdateRequestIntent;", updateSandbox);
 const freshnessSandbox = {};
 vm.runInNewContext(freshnessHelper + "\nthis.isFreshnessSensitiveQuestion = isFreshnessSensitiveQuestion;", freshnessSandbox);
+const researchSandbox = {};
+vm.runInNewContext(researchHelper + "\nthis.formatWebResearchAnswer = formatWebResearchAnswer;", researchSandbox);
 const videoSandbox = {};
 vm.runInNewContext(videoIntentHelper + "\nthis.isExplicitVideoCreationIntent = isExplicitVideoCreationIntent;", videoSandbox);
 
@@ -49,6 +52,32 @@ test("freshness-sensitive questions activate web research while timeless questio
     assert.equal(freshnessSandbox.isFreshnessSensitiveQuestion(phrase), false, phrase);
   }
   assert.match(source, /isFreshnessSensitiveQuestion\(intentValue\)/);
+});
+
+test("web research requests bypass local model tool selection and return source links", () => {
+  const askStart = source.indexOf("export async function askLocalAI(");
+  const directSearch = source.indexOf('desktopCall("desktop_web_research"', askStart);
+  const generalModel = source.indexOf("const localEngine = await ensureLocalAI(effectiveMode,onProgress);", askStart);
+  assert.ok(directSearch > askStart, "direct web research route must exist");
+  assert.ok(generalModel > directSearch, "web search must happen before general local model generation");
+  assert.match(source, /const webResearchIntent = !gameDevelopmentIntent/);
+});
+
+test("web research formatter keeps HTTP sources and excludes unsafe URL schemes", () => {
+  const answer = researchSandbox.formatWebResearchAnswer("test araştırması", {
+    results: [
+      { title: "Güvenilir kaynak", snippet: "Kaynak açıklaması", url: "https://example.com/info" },
+      { title: "Geçersiz kaynak", snippet: "Güvenilmeyen adres", url: "javascript:alert(1)" }
+    ]
+  });
+  assert.match(answer, /İnternet araştırması/);
+  assert.match(answer, /https:\/\/example\.com\/info/);
+  assert.doesNotMatch(answer, /javascript:/);
+});
+
+test("chat uses a lighter model and a bounded response timeout", () => {
+  assert.match(source, /const CHAT_MODEL_ID = "Qwen2\.5-1\.5B-Instruct-q4f16_1-MLC"/);
+  assert.match(source, /codeLikeMode \? 240000 : 60000/);
 });
 
 test("update commands are routed deterministically without relying on model tool calls", () => {
