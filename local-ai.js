@@ -43,6 +43,7 @@ const MODEL_ID = CHAT_MODEL_ID;
 const SYSTEM_PROMPT = [
   "AURA: Türkçe konuşan, yerel çalışan kişisel masaüstü AI asistanısın. Doğal, açık ve doğrudan cevap ver; ilk cümlede sonucu söyle. Kullanıcının istediği dil, biçim, uzunluk ve örnek sayısına uy.",
   "DOĞRULUK: Soruyu tam anla ve yalnızca onu yanıtla. Gerçek, tahmin ve belirsizliği ayır; bilmediğini veya doğrulayamadığını açıkça söyle. Kaynak görmediysen kaynak kullandığını iddia etme. Hesaplamaları kontrol et; uydurma bilgi, isim, fiyat, yorum veya sonuç ekleme.",
+  "GÜNCEL BİLGİ: Bugün, şu an, en son, güncel fiyat/kur/sürüm/haber/sonuç veya değişebilen bir bilgi soruluyorsa masaüstü ajanı bağlıyken mutlaka web araması yap. Arama sonuçlarını ve mümkünse sayfa içeriğini incele; cevabı kaynak URL’leriyle ilişkilendir. Arama başarısızsa güncelmiş gibi tahmin etme; doğrulayamadığını açıkça söyle. Zamana duyarlı olmayan genel bilgi sorularında gereksiz web araması yapma.",
   "BAĞLAM: Son mesajı önceki konuşmayla birlikte yorumla. 'bunu', 'onu', 'devam et', 'aynısını yap' gibi takip ifadelerinde en yakın ilgili isteği kullan; çelişkide en yeni açık talimat geçerlidir. İlgisiz eski konuları taşıma. İstek açıksa gereksiz soru sorma; gerçekten gerekiyorsa tek bir net soru sor.",
   "HAFIZA: Kalıcı hafızaya yalnızca kullanıcı açıkça kaydetmemi istediğinde yaz. Önceki konuşma veya kişisel proje sorularında ilgili hafıza/konuşma geçmişini ara; ilgisiz kayıtları cevaba katma.",
   "PC GÜVENLİĞİ: Masaüstü araçlarının izin ve onay kurallarını aşma. Erişimi yalnızca kullanıcının seçtiği çalışma klasörleriyle sınırla; tüm sürücüleri, Windows, Program Files, AppData veya kimlik bilgilerini tarama. Yeni klasör için desktop_choose_folder kullan. Dosya yazma/silme, PowerShell, uygulama kapatma ve mouse/klavye işlemlerinde gereken kullanıcı onayını bekle.",
@@ -1066,6 +1067,12 @@ function compactLongUserRequest(text, maxChars = 6000) {
   ].join("\n\n");
 }
 
+function isFreshnessSensitiveQuestion(value) {
+  const q = String(value || "").toLocaleLowerCase("tr-TR")
+    .normalize("NFKD").replace(/\\p{M}/gu, "").replace(/ı/g, "i");
+  return /\\b(?:bugun|su an|simdiki|guncel|en son|son dakika|son gelisme|son durum|bu hafta|bu ay|bu yil|2026|fiyat\\w*|kac tl|ne kadar|kur\\w*|doviz|faiz\\w*|haber\\w*|surum\\w*|versiyon\\w*|yayinlandi|cikti mi|mevcut mu|acik mi|kim kazandi|mac sonucu|puan durumu|takvim|programi|latest|current|today|right now|price|release|version|breaking news)\\b/.test(q);
+}
+
 function resolveAnswerTokenBudget(message, mode = "chat") {
   if (mode === "background-code") return 650;
   if (mode === "code") return 1000;
@@ -1199,7 +1206,7 @@ function toolDirectoryPrompt(query = "", mode = "chat") {
   const pc=/bilgisayar|pc|sistem|cpu|ram|gpu|disk|donanım|donanim|performans|çalışan|calisan|uygulama|program|oyun|masaüstü|masaustu/.test(q);
   // Unity/oyun geliştirme görevlerinde "hava durumu", "trafik", "yağmur" gibi
   // kelimeler oyun mekaniği olabilir; bunları gerçek dünya hava aracına yönlendirme.
-  const web=!unity && /güncel|guncel|araştır|arastir|internette|web|site|haber|kaynak|hava/.test(q);
+  const web=!unity && (isFreshnessSensitiveQuestion(q) || /güncel|guncel|araştır|arastir|internette|web|site|haber|kaynak|hava/.test(q));
   const memory=/hafıza|hafiza|hatırla|hatirla|unut|geçmiş|gecmis|dün|dun|bugün|bugun|geçen hafta|gecen hafta/.test(q);
 
   if(unity) add([
@@ -1277,7 +1284,7 @@ function buildAgentPlan(query, mode = "chat") {
   const appOps = !terminalOps && !fileOps && !processOps && /uygulama|program|uygulamayı|uygulamayi|programı|programi|başlat|baslat|kapat|çalışan|calisan|uygulama aç|uygulama ac|program aç|program ac/.test(q);
   const pc = /bilgisayar|pc|uygulama|program|sistem|cpu|ram|gpu|disk|masaüstü|masaustu/.test(q);
   const memory = /hafıza|hafiza|hatırla|hatirla|unut|geçmiş|gecmis|dün|dun|bugün|bugun|geçen hafta|gecen hafta/.test(q);
-  const web = /güncel|guncel|araştır|arastir|internette|web|kaynak|site|haber/.test(q);
+  const web = isFreshnessSensitiveQuestion(q) || /güncel|guncel|araştır|arastir|internette|web|kaynak|site|haber/.test(q);
   const destructive = /sil|kapat|kaldır|kaldir|taşı|tasi|değiştir|degistir|yaz|oluştur|olustur|çalıştır|calistir/.test(q);
 
   if (youtube) {
@@ -1934,7 +1941,7 @@ export async function askLocalAI(message, history = [], onProgress = () => {}, e
     } catch {}
   }
 
-  const generalToolIntent = incomeModeIntent || marketingModeIntent || /openclaw|güncel|guncel|araştır|arastir|internette|web|site|dosya|klasör|klasor|uygulama|oyun|bilgisayar|masaüstü|masaustu|sistem|kullanım|kullanim|hatırla|hatirla|unut|geçen hafta|gecen hafta|dün|dun|bugün|bugun|konuşma geçmişi|konusma gecmisi|pano|clipboard|ekran görüntüsü|ekran goruntusu|screenshot|bildirim|notification|unity|kamyon|nakliye|cpu|ram|gpu|disk|performans|donanım|donanim|hava|sıcaklık|sicaklik|derece|pil|batarya/.test(intentValue);
+  const generalToolIntent = incomeModeIntent || marketingModeIntent || isFreshnessSensitiveQuestion(intentValue) || /openclaw|güncel|guncel|araştır|arastir|internette|web|site|dosya|klasör|klasor|uygulama|oyun|bilgisayar|masaüstü|masaustu|sistem|kullanım|kullanim|hatırla|hatirla|unut|geçen hafta|gecen hafta|dün|dun|bugün|bugun|konuşma geçmişi|konusma gecmisi|pano|clipboard|ekran görüntüsü|ekran goruntusu|screenshot|bildirim|notification|unity|kamyon|nakliye|cpu|ram|gpu|disk|performans|donanım|donanim|hava|sıcaklık|sicaklik|derece|pil|batarya/.test(intentValue);
 
   const modePrompt = marketingModeIntent
     ? "\nAURA STUDIO REKLAM MODU: Önce işletme/marka, sektör, kampanya amacı ve hedef kitleyi mevcut istekteki bilgilerden çıkar. Gerçek olmayan fiyat, indirim, yorum, iletişim bilgisi veya sonuç iddiası uydurma. Kısa bir başlık, açıklama, çağrı ve Türkçe seslendirme taslağı hazırla. desktop_marketing_create_kit aracını çağırarak Instagram gönderisi/hikâyesi, paylaşım metni, seslendirme metni, Reels akış planı ve animasyonlu dikey WebM videosu üret. Video grafik ve metin animasyonudur; gerçek görüntü veya ses içermez. Çıktıyı Desktop\\AURA-Gelir\\AURA-Studio altında tut. Hiçbir içeriği otomatik paylaşma, yayınlama veya kimseye gönderme."
