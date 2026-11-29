@@ -423,6 +423,62 @@ html,body{background:#f5f7fa!important;color:#202938!important}
 .status{background:#eef8f3!important;color:#16805c!important;border-color:#dcefe5!important}
 @media(max-width:900px){.chat{padding-left:14px!important;padding-right:14px!important}}
 
+/* AURA 6.5 · sade beyaz / siyah arayüz ve kalıcı sohbet geçmişi */
+:root{
+  --bg:#ffffff;--bg2:#ffffff;--side:#ffffff;--panel:#ffffff;--panel2:#f7f8fa;
+  --line:#e6e8eb;--text:#17191c;--muted:#737982;
+  --accent:#343a40;--accent2:#737982;--ok:#3c7659;--danger:#a94450;
+}
+html,body,.app,.main,.workspace,.chatStage,.chatWrap,.chat,.composerArea{
+  background:#fff!important;color:#17191c!important;
+}
+.sidebar{background:#fff!important;border-right:1px solid #e8eaed!important;box-shadow:none!important}
+.brand,.brandSub,.sideLabel,.modelName,.welcome h1,.msg,.msg.me,.stat b,.tinyRow b,
+.historyItem b,.qrHead b{color:#17191c!important}
+.brandSub,.sideLabel,.modelMeta,.welcome p,.helper,.footer,.usageText,.tinyRow,
+.historyItem small,.qrHead small,.qrHint{color:#747a83!important}
+.logo{border:1px solid #b9bec5!important;background:#fff!important;box-shadow:none!important}
+.logo:after{background:#252a30!important;box-shadow:none!important}
+.nav,.newChat,.btn,.chip,.commandTag,.modeBadge,.qrClose{
+  background:#fff!important;color:#353a40!important;border:1px solid #e4e6e9!important;box-shadow:none!important
+}
+.nav:hover,.newChat:hover,.btn:hover,.chip:hover,.commandTag:hover{
+  background:#f5f6f7!important;color:#111!important;border-color:#cfd3d8!important;transform:none!important
+}
+.nav.active{background:#f0f1f2!important;color:#17191c!important;border-color:#e1e3e6!important;box-shadow:inset 3px 0 #343a40!important}
+.nav.active .ico,.ico{color:#555b63!important}
+.sideDivider,.sideBottom,.topbar,.chatStage{border-color:#e8eaed!important}
+.topbar{background:#fff!important;box-shadow:none!important}
+.coreDot{background:#343a40!important;box-shadow:none!important}
+.status{background:#f3f4f5!important;border-color:#e3e5e8!important;color:#3d434a!important}
+.coreStage,.core,.hudRail,.weatherMini,.modeBadgeTop,.dataStream,.particle,.coreSvg,
+.coreGlow,.coreEnergy,.coreLabelTop,.coreLabelLive,.coreLabelBottom{display:none!important}
+.workspace{grid-template-rows:minmax(0,1fr)!important}
+.chatStage{grid-row:1!important;border-top:0!important}
+.msg:not(.me):not(.error) b{color:#30363d!important}
+.msg.me{background:#f5f6f7!important;border:1px solid #e8eaed!important;box-shadow:none!important}
+.msg.error{background:#faf1f2!important;border-color:#efdadd!important;color:#8e3d48!important}
+.composer{background:#fff!important;border:1px solid #d9dde2!important;box-shadow:0 3px 14px rgba(0,0,0,.035)!important}
+.input{color:#17191c!important}.input::placeholder{color:#969ba3!important}
+.send,.btn.primary{background:#292e34!important;border:1px solid #292e34!important;color:#fff!important}
+.send:hover,.btn.primary:hover{background:#111418!important;color:#fff!important}
+.status{letter-spacing:.2px}
+.historySearch{width:100%;margin:5px 0 8px;padding:8px 9px;border:1px solid #e2e5e8;border-radius:8px;background:#fff;color:#17191c;font:inherit;font-size:11px;outline:none}
+.historySearch:focus{border-color:#9aa1a9;box-shadow:0 0 0 3px #17191c0a}
+.historySearch::placeholder{color:#969ba3}
+.history{max-height:34vh!important;overflow:auto!important;display:grid;gap:2px}
+.historyItem{padding:8px!important;border:1px solid transparent;border-radius:8px}
+.historyItem:hover{background:#f5f6f7!important;border-color:#eceef0}
+.historyItem b{font-size:10px!important;font-weight:650}
+.historyItem small{font-size:9px!important;line-height:1.4;white-space:normal!important}
+.historyEmpty{display:block;padding:8px;color:#858b94;font-size:10px}
+.stat{background:#fafafa!important;border-color:#eceef0!important}
+.pcState{color:#555d65!important}.dot{background:#555d65!important}
+.qrPanel{background:#fff!important;color:#17191c!important;border:1px solid #e4e6e9!important;box-shadow:0 20px 60px #0002!important}
+.qrUrl{background:#f6f7f8!important;color:#343a40!important;border-color:#e5e7ea!important}
+@media(max-width:900px){.sidebar{display:none!important}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
 </style>
 </head><body><div class="app">
 <aside class="sidebar">
@@ -466,6 +522,7 @@ html,body{background:#f5f7fa!important;color:#202938!important}
     <div class="sideLabel" style="padding-left:0">KULLANIM</div>
     <div id="usageTop" class="usageText">Kullanım raporu henüz alınmadı.</div>
     <div class="sideLabel" style="padding-left:0">SON SOHBETLER</div>
+    <input id="historySearch" class="historySearch" type="search" placeholder="Sohbetlerde ara..." aria-label="Kayıtlı sohbetlerde ara">
     <div class="history" id="history"></div>
     <div class="footer">AURA OS 6.2 · YEREL YZ · HAFIZA · PC ÇEKİRDEĞİ · TELEFON · WEB · KOD</div>
   </div>
@@ -1101,18 +1158,49 @@ function saveHistory() {
   renderHistory();
 }
 
-function renderHistory() {
-  countEl.textContent = String(history.length);
-  historyEl.innerHTML = history.slice(0, 10).map((item, i) =>
-    '<div class="historyItem" data-i="' + i + '"><b>' +
-    esc(item.q) + '</b><small>' + esc(item.a) + '</small></div>'
-  ).join("") || '<small style="color:#668397">Henüz sohbet yok.</small>';
+let persistentHistory = [];
+let historyRenderRequest = 0;
 
-  historyEl.querySelectorAll(".historyItem").forEach((item) => {
-    item.addEventListener("click", () => {
-      const q = history[Number(item.dataset.i)]?.q;
-      if (q && !busy) run(q);
-    });
+function showSavedConversation(item) {
+  if (!item || busy) return;
+  addMessage("me", "SEN", String(item.user || item.q || ""));
+  addMessage("", "AURA", String(item.assistant || item.a || ""));
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function renderHistory(query = "") {
+  const requestId = ++historyRenderRequest;
+  let items = [];
+  if (hasDesktopAgent()) {
+    try {
+      const result = await callDesktop("desktop_conversation_search", {
+        query: String(query || "").trim(),
+        maxResults: 50
+      });
+      items = Array.isArray(result?.items) ? result.items : [];
+      persistentHistory = items;
+    } catch (error) {
+      console.warn("[AURA] Kayıtlı sohbetler yüklenemedi:", error);
+    }
+  }
+  if (requestId !== historyRenderRequest) return;
+  if (!hasDesktopAgent()) {
+    const q = String(query || "").toLocaleLowerCase("tr-TR").trim();
+    items = history.filter(item => !q || (String(item.q || "") + " " + String(item.a || "")).toLocaleLowerCase("tr-TR").includes(q))
+      .slice(0, 50)
+      .map(item => ({ user: item.q, assistant: item.a, at: item.time ? new Date(item.time).toISOString() : "" }));
+  }
+  countEl.textContent = String(items.length);
+  historyEl.innerHTML = items.map((item, i) => {
+    const date = item.at ? new Date(item.at).toLocaleDateString("tr-TR", { day: "2-digit", month: "short" }) : "";
+    const preview = String(item.assistant || "").replace(/\s+/g, " ").slice(0, 90);
+    return '<div class="historyItem" data-i="' + i + '"><b>' +
+      esc(item.user || "İsimsiz sohbet") + '</b><small>' +
+      esc(date + (date && preview ? " · " : "") + preview) + '</small></div>';
+  }).join("") || '<small class="historyEmpty">Kayıtlı sohbet bulunamadı.</small>';
+
+  historyEl.querySelectorAll(".historyItem").forEach((node) => {
+    node.addEventListener("click", () => showSavedConversation(items[Number(node.dataset.i)]));
   });
 }
 
@@ -1248,7 +1336,7 @@ function finish(q, answer, usedAI = false, existingMessage = null) {
       user:String(q||""),
       assistant:String(answer||""),
       mode:usedAI ? ((mode==="code"||looksLikeCodeRequest(q))?"code":"chat") : "direct"
-    }).catch(()=>{});
+    }).then(()=>renderHistory(document.getElementById("historySearch")?.value || "")).catch(()=>{});
   }
   history.unshift({
     q,
@@ -2633,6 +2721,8 @@ document.querySelectorAll(".commandTag").forEach((el)=>{
 });
 applyMode();
 renderHistory();
+const historySearchEl = $("historySearch");
+if (historySearchEl) historySearchEl.addEventListener("input", () => renderHistory(historySearchEl.value));
 updateClock();
 setInterval(updateClock, 1000);
 
