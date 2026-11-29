@@ -76,6 +76,13 @@ test("web research requests bypass local model tool selection and return source 
   assert.match(source, /const webResearchIntent = !gameDevelopmentIntent/);
 });
 
+test("desktop web research has a Bing RSS fallback when DuckDuckGo returns no results", () => {
+  const desktopSource = fs.readFileSync(path.join(__dirname, "..", "desktop", "main.cjs"), "utf8");
+  assert.match(desktopSource, /async function searchBingRss\(query,maxResults=10\)/);
+  assert.match(desktopSource, /if\(results\.length===0\)[\s\S]*?searchBingRss\(q,limit\)/);
+  assert.match(desktopSource, /fallbackUsed/);
+});
+
 test("web research formatter keeps HTTP sources and excludes unsafe URL schemes", () => {
   const answer = researchSandbox.formatWebResearchAnswer("test araştırması", {
     results: [
@@ -211,7 +218,7 @@ test("renderer starts model warmup promptly with a bounded idle wait", () => {
 });
 
 test("AI core version matches the current desktop release", () => {
-  assert.match(source, /const AURA_CORE_VERSION = ['\"]6.4.22['\"]/);
+  assert.match(source, /const AURA_CORE_VERSION = ['\"]6.4.23['\"]/);
 });
 
 test("stream collector emits incremental text and returns a compatible final message", async () => {
