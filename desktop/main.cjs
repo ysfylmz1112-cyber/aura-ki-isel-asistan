@@ -2132,7 +2132,7 @@ function researchQueryVariants(query) {
   if(!q) return [];
   const today=new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'});
   const normalized=q.toLocaleLowerCase('tr-TR');
-  if(/\b(dolar|usd|euro|eur|sterlin|gbp|döviz|doviz|kur)\b/.test(normalized)){
+  if(/\b(dolar|usd|euro|eur|sterlin|gbp|döviz|doviz|kur\\w*)\\b/.test(normalized)){
     return [...new Set([
       q+' Türkiye USD TRY '+today,
       'USD TRY döviz kuru Türkiye '+today,
@@ -2156,7 +2156,7 @@ function scoreResearchResult(query,item) {
   const url=String(item?.url||'');
   const haystack=(title+' '+snippet+' '+url).toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/\p{M}/gu,'').replace(/ı/g,'i');
   const normalizedQuery=cleanResearchQuery(query).toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/\p{M}/gu,'').replace(/ı/g,'i');
-  const isCurrency=/\b(dolar|usd|euro|eur|sterlin|gbp|doviz|kur)\b/.test(normalizedQuery);
+  const isCurrency=/\b(dolar|usd|euro|eur|sterlin|gbp|doviz|kur\\w*)\\b/.test(normalizedQuery);
   if(isCurrency){
     const currencyMatch=/\b(usd|dolar|dollar|eur|euro|gbp|sterlin|pound)\b/.test(haystack);
     const rateMatch=/\b(try|tl|lira|kur|rate|exchange|doviz|currency|tcmb|merkez bankasi)\b/.test(haystack);
