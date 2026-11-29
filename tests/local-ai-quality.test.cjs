@@ -19,7 +19,8 @@ function extract(startMarker, endMarker) {
 
 const streamHelpers = extract("async function collectChatCompletionStream(", "\nfunction isCodeMode");
 
-const updateIntentHelper = extract("function isUpdateRequestIntent(", "\nexport async function askLocalAI");
+const updateIntentHelper = extract("function isUpdateRequestIntent(", "\nfunction extractVideoTopic");
+const freshnessHelper = extract("function isFreshnessSensitiveQuestion(", "\nfunction resolveAnswerTokenBudget");
 const videoIntentHelper = extract("function isExplicitVideoCreationIntent(", "\nfunction isUpdateRequestIntent");
 const helpers = [
   extract("function compactMemory(", "\nfunction toolDirectoryPrompt"),
@@ -31,12 +32,24 @@ const helpers = [
 
 const updateSandbox = {};
 vm.runInNewContext(updateIntentHelper + "\nthis.isUpdateRequestIntent = isUpdateRequestIntent;", updateSandbox);
+const freshnessSandbox = {};
+vm.runInNewContext(freshnessHelper + "\nthis.isFreshnessSensitiveQuestion = isFreshnessSensitiveQuestion;", freshnessSandbox);
 const videoSandbox = {};
 vm.runInNewContext(videoIntentHelper + "\nthis.isExplicitVideoCreationIntent = isExplicitVideoCreationIntent;", videoSandbox);
 
 const sandbox = {};
 vm.runInNewContext(helpers + "\nthis.compactMemory = compactMemory; this.cleanMessages = cleanMessages; this.resolveFollowUpIntent = resolveFollowUpIntent; this.resolveAnswerTokenBudget = resolveAnswerTokenBudget; this.shouldReviewAnswer = shouldReviewAnswer;", sandbox);
 
+
+test("freshness-sensitive questions activate web research while timeless questions stay local", () => {
+  for (const phrase of ["Bugün dolar kaç TL?", "Şu an güncel FC 26 fiyatı nedir?", "En son AURA sürümü hangisi?", "2026 son dakika haberleri"]) {
+    assert.equal(freshnessSandbox.isFreshnessSensitiveQuestion(phrase), true, phrase);
+  }
+  for (const phrase of ["Fotosentez nedir?", "Pisagor teoremi nasıl çalışır?", "Bir üçgenin alanı nasıl hesaplanır?"]) {
+    assert.equal(freshnessSandbox.isFreshnessSensitiveQuestion(phrase), false, phrase);
+  }
+  assert.match(source, /isFreshnessSensitiveQuestion\\(intentValue\\)/);
+});
 
 test("update commands are routed deterministically without relying on model tool calls", () => {
   for (const phrase of ["En son sürümü yükle", "AURA'yı güncelle", "Güncelleme kontrolü yap", "Yeni sürümü indir"]) {
