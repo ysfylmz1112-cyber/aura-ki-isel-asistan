@@ -495,6 +495,71 @@ html,body,.app,.main,.workspace,.chatStage,.chatWrap,.chat,.composerArea{
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+
+/* AURA 6.4.26 — sade beyaz arayüz */
+:root{
+  color-scheme:light;
+  --bg:#ffffff;--bg2:#f8fafc;--side:#ffffff;--panel:#ffffff;--panel2:#f8fafc;
+  --line:#e5e7eb;--text:#111827;--muted:#6b7280;--accent:#0f9f9a;--accent2:#38bdf8;
+  --ok:#16856f;--danger:#dc535d;
+}
+html,body{background:#fff!important;color:#111827!important}
+.app{background:#fff!important}
+.sidebar{background:#fff!important;border-right:1px solid #e5e7eb!important;box-shadow:none!important}
+.brand{color:#111827}
+.logo{width:30px;height:30px;border:1px solid #bfe9e5!important;border-radius:9px!important;background:#eafaf8!important;box-shadow:none!important}
+.logo:after{content:"A"!important;inset:0!important;display:grid!important;place-items:center!important;background:none!important;color:#0f766e!important;box-shadow:none!important;font-size:14px!important;font-weight:800}
+.brandSub,.sideLabel,.footer,.usageText{color:#8a929e!important}
+.newChat{background:#f8fafc!important;color:#111827!important;border:1px solid #e5e7eb!important}
+.newChat:hover,.nav:hover,.nav.active{background:#eef8f7!important;color:#0f766e!important;border-color:#d5eeeb!important}
+.nav{color:#4b5563!important}
+.ico{color:#0f9f9a!important}
+.sideDivider{background:#edf0f2!important}
+.stat,.historyItem,.commandTag,.chip{background:#f8fafc!important;border-color:#e5e7eb!important;color:#374151!important;box-shadow:none!important}
+.stat span,.tinyRow,.historyItem small{color:#7b8490!important}
+.stat b,.tinyRow b,.historyItem b{color:#1f2937!important}
+.sideBottom{border-top:1px solid #edf0f2!important}
+.main{background:#fff!important}
+.topbar{background:#fff!important;border-bottom:1px solid #e5e7eb!important;backdrop-filter:none!important;box-shadow:none!important}
+.modelName{color:#111827!important}
+.modelMeta{color:#6b7280!important}
+.coreDot{background:#0f9f9a!important;box-shadow:none!important}
+.btn{background:#fff!important;color:#374151!important;border:1px solid #e5e7eb!important;box-shadow:none!important}
+.btn:hover{background:#f3f8f8!important;color:#0f766e!important;border-color:#bfe4df!important;transform:none!important}
+.btn.primary,.send{background:#0f9f9a!important;color:#fff!important;border-color:#0f9f9a!important;box-shadow:none!important}
+.btn.primary:hover,.send:hover{background:#0b817d!important;color:#fff!important}
+.status{background:#effaf6!important;border-color:#ccefe0!important;color:#16856f!important}
+.workspace{grid-template-rows:minmax(0,1fr)!important;background:#fff!important}
+.coreStage{display:none!important}
+.chatStage{background:#fff!important;border-top:0!important}
+.chatWrap{background:#fff!important}
+.chat{width:min(860px,calc(100% - 40px))!important;padding:30px 0 34px!important}
+.welcome{color:#6b7280!important}
+.welcome h1{color:#111827!important;font-size:22px!important;font-weight:650!important}
+.welcome p{color:#6b7280!important}
+.msg{color:#1f2937!important}
+.msg b,.msg:not(.me):not(.error) b{color:#0f766e!important}
+.msg.me{background:#f1f8f7!important;border:1px solid #d9eeeb!important;color:#111827!important;box-shadow:none!important}
+.msg.error{background:#fff4f4!important;border:1px solid #f3d2d4!important;color:#9f3038!important}
+.composerArea{background:#fff!important;padding:12px 16px 16px!important}
+.composer{background:#fff!important;border:1px solid #d9e1e5!important;border-radius:14px!important;box-shadow:0 4px 18px rgba(15,23,42,.06)!important}
+.composer:focus-within{border-color:#8bcfc8!important;box-shadow:0 0 0 3px rgba(15,159,154,.09)!important}
+.input{color:#111827!important}
+.input::placeholder{color:#9ca3af!important}
+.modeBadge{background:#f1f5f9!important;color:#64748b!important}
+.chip{background:#fff!important;color:#4b5563!important}
+.chip:hover{background:#effaf8!important;color:#0f766e!important;border-color:#bfe9e5!important}
+.commandPanel{display:none!important}
+.helper{color:#9ca3af!important}
+.qrModal{background:rgba(15,23,42,.35)!important;backdrop-filter:blur(5px)!important}
+.qrPanel{background:#fff!important;border:1px solid #e5e7eb!important;box-shadow:0 20px 60px rgba(15,23,42,.14)!important;color:#111827!important}
+.qrHead b{color:#111827!important}
+.qrHead small{color:#6b7280!important}
+.qrClose{background:#f3f4f6!important;color:#374151!important}
+.qrUrl{background:#f8fafc!important;border-color:#e5e7eb!important;color:#0f766e!important}
+@media(max-width:900px){.app{grid-template-columns:0 minmax(0,1fr)!important}.sidebar{display:none!important}}
+@media(max-width:600px){.topbar{padding:0 12px!important}.chat{width:calc(100% - 24px)!important;padding:20px 0!important}}
+
 </style>
 </head><body><div class="app">
 <aside class="sidebar">
