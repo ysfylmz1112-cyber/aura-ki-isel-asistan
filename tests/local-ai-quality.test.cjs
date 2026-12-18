@@ -203,8 +203,8 @@ test("conversation history filters roles, preserves order and caps message count
   }));
   history.push({ role: "system", content: "must be filtered" });
   const result = Array.from(sandbox.cleanMessages(history));
-  assert.equal(result.length, 12);
-  assert.equal(result[0].content, "mesaj-8");
+  assert.equal(result.length, 10);
+  assert.equal(result[0].content, "mesaj-10");
   assert.equal(result.at(-1).content, "mesaj-19");
 });
 
@@ -212,8 +212,8 @@ test("very long individual messages are bounded without losing their latest part
   const result = Array.from(sandbox.cleanMessages([
     { role: "user", content: "A".repeat(3000) }
   ]));
-  assert.equal(result[0].content.length, 2400);
-  assert.equal(result[0].content, "A".repeat(2400));
+  assert.equal(result[0].content.length, 1800);
+  assert.equal(result[0].content, "A".repeat(1800));
 });
 
 

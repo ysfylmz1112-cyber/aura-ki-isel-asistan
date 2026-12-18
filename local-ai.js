@@ -1153,9 +1153,9 @@ function resolveAnswerTokenBudget(message, mode = "chat") {
 
 function cleanMessages(history, options = {}) {
   const codeLike = options.codeLike === true;
-  const maxMessages = codeLike ? 6 : 12;
-  const maxTotalChars = codeLike ? 5200 : 7600;
-  const maxMessageChars = codeLike ? 1800 : 2400;
+  const maxMessages = codeLike ? 6 : 10;
+  const maxTotalChars = codeLike ? 5200 : 5200;
+  const maxMessageChars = codeLike ? 1800 : 1800;
   const source = (Array.isArray(history) ? history : [])
     .filter(m => m && (m.role === "user" || m.role === "assistant"))
     .slice(-maxMessages);
