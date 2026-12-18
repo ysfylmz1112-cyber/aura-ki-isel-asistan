@@ -1153,9 +1153,9 @@ function resolveAnswerTokenBudget(message, mode = "chat") {
 
 function cleanMessages(history, options = {}) {
   const codeLike = options.codeLike === true;
-  const maxMessages = codeLike ? 6 : 12;
-  const maxTotalChars = codeLike ? 5200 : 7600;
-  const maxMessageChars = codeLike ? 1800 : 2400;
+  const maxMessages = codeLike ? 6 : 10;
+  const maxTotalChars = codeLike ? 5200 : 5200;
+  const maxMessageChars = codeLike ? 1800 : 1800;
   const source = (Array.isArray(history) ? history : [])
     .filter(m => m && (m.role === "user" || m.role === "assistant"))
     .slice(-maxMessages);
@@ -1694,11 +1694,11 @@ function shouldReviewAnswer(question, answer) {
   if (q.length > 500 || a.length < 55) return true;
   const stop = new Set(['nedir','neden','nasil','icin','olan','olarak','gibi','daha','veya','ile','bunu','bunun','hangi','eder','olur','yani']);
   const normalize = text => String(text || '').toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(token => token.length >= 4 && !stop.has(token));
-  // Keep the optional second model pass for long or explicitly verification-heavy
-  // questions. Running a second full inference for ordinary short questions nearly
-  // doubles response latency on low-memory GPUs.
-  if (q.length > 500) return true;
-  return /kontrol et|doğrula|dogrula|emin misin|kaynaklarla karşılaştır|kaynaklarla karsilastir|cevabını denetle|cevabini denetle/i.test(q);
+  const terms = [...new Set(normalize(q))];
+  if (terms.length < 2) return false;
+  const answerTerms = new Set(normalize(a));
+  const overlap = terms.filter(term => answerTerms.has(term)).length / terms.length;
+  return overlap < 0.2;
 }
 
 function resolveFollowUpIntent(message, history = []) {
