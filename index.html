@@ -1744,6 +1744,10 @@ function safeDriveListRequest(q){
 function isDriveListRequest(q){
   return safeDriveListRequest(q);
 }
+function isDiskAnalysisRequest(q){
+  const x=String(q||'').toLocaleLowerCase('tr-TR').replace(/[?.!,;:]+/g,' ').replace(/\\s+/g,' ').trim();
+  return /^(disk alanını analiz et|disk alanini analiz et|klasör boyutlarını analiz et|klasor boyutlarini analiz et|klasörlerin boyutunu göster|klasorlerin boyutunu goster|hangi klasör ne kadar yer kaplıyor|hangi klasor ne kadar yer kapliyor|büyük dosyaları bul|buyuk dosyalari bul)$/.test(x);
+}
 function isCameraRequest(q){
   const x=String(q||"").toLocaleLowerCase("tr-TR").trim();
   return /^(kamera|kamerayı aç|kamerayi ac|kamera aç|kamera ac|webcam|webcamı aç|webcami ac|cam aç|cam ac)$/.test(x);
@@ -2048,6 +2052,15 @@ async function handleDirectCommand(q) {
     const items=Array.isArray(result?.items)?result.items:[];
     if(!items.length) return "Şu anda listelenebilir çalışan kullanıcı uygulaması bulamadım.";
     return "Şu anda çalışan uygulamalar:\n\n"+items.slice(0,30).map((x,i)=>(i+1)+". "+x.name+(x.count>1?" ×"+x.count:"")).join("\n");
+  }
+
+  if (isDiskAnalysisRequest(q)) {
+    const result=await callDesktop('desktop_analyze_disk_folder',{});
+    if(!result?.ok) return 'Disk analizi tamamlanamadı: '+String(result?.error||'Bilinmeyen hata');
+    const size=value=>{const n=Number(value||0);if(n>=1024**3)return (n/1024**3).toFixed(2)+' GB';if(n>=1024**2)return (n/1024**2).toFixed(1)+' MB';if(n>=1024)return (n/1024).toFixed(1)+' KB';return n+' B';};
+    const folders=(result.topFolders||[]).slice(0,12).map((x,i)=>(i+1)+'. '+x.name+' — '+size(x.bytes)).join('\\n');
+    const files=(result.largestFiles||[]).slice(0,10).map((x,i)=>(i+1)+'. '+x.name+' — '+size(x.bytes)).join('\\n');
+    return 'Klasör analizi tamamlandı (salt okunur).\\nSeçilen klasör: '+result.root+'\\nToplam: '+size(result.totalBytes)+' · Dosya: '+result.fileCount+' · Klasör: '+result.directoryCount+'\\nAtlanan/erişilemeyen: '+result.skippedCount+'\\n\\nEn çok yer kaplayan alt klasörler:\\n'+(folders||'Alt klasör bulunamadı.')+'\\n\\nEn büyük dosyalar:\\n'+(files||'Dosya bulunamadı.')+(result.truncated?'\\n\\nTarama güvenlik sınırına ulaştı; sonuçlar kısmi olabilir.':'');
   }
 
   const driveRequest = safeDriveListRequest(q);
