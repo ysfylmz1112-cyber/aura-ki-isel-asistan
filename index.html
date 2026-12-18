@@ -1692,7 +1692,7 @@ function isDiagnosticsRequest(q){
   const x=String(q||'')
     .toLocaleLowerCase('tr-TR')
     .replace(/[?.!,;:]+/g,' ')
-    .replace(/\\s+/g,' ')
+    .replace(/\s+/g,' ')
     .trim();
   return /^(aura\s+)?(kendini\s+(test\s+et|kontrol\s+et)|çekirdeği\\s+test\s+et|cekirdegi\\s+test\s+et|sistem\s+(teşhis|teshis)|diagnostics|self\s+test)$/.test(x) ||
     /^(aura\s+)?kendini\s+(test|kontrol)$/.test(x);
@@ -1743,6 +1743,10 @@ function safeDriveListRequest(q){
 }
 function isDriveListRequest(q){
   return safeDriveListRequest(q);
+}
+function isDiskAnalysisRequest(q){
+  const x=String(q||'').toLocaleLowerCase('tr-TR').replace(/[?.!,;:]+/g,' ').replace(/\\s+/g,' ').trim();
+  return /^(disk alanını analiz et|disk alanini analiz et|klasör boyutlarını analiz et|klasor boyutlarini analiz et|klasörlerin boyutunu göster|klasorlerin boyutunu goster|hangi klasör ne kadar yer kaplıyor|hangi klasor ne kadar yer kapliyor|büyük dosyaları bul|buyuk dosyalari bul)$/.test(x);
 }
 function isCameraRequest(q){
   const x=String(q||"").toLocaleLowerCase("tr-TR").trim();
@@ -2050,6 +2054,15 @@ async function handleDirectCommand(q) {
     return "Şu anda çalışan uygulamalar:\n\n"+items.slice(0,30).map((x,i)=>(i+1)+". "+x.name+(x.count>1?" ×"+x.count:"")).join("\n");
   }
 
+  if (isDiskAnalysisRequest(q)) {
+    const result=await callDesktop('desktop_analyze_disk_folder',{});
+    if(!result?.ok) return 'Disk analizi tamamlanamadı: '+String(result?.error||'Bilinmeyen hata');
+    const size=value=>{const n=Number(value||0);if(n>=1024**3)return (n/1024**3).toFixed(2)+' GB';if(n>=1024**2)return (n/1024**2).toFixed(1)+' MB';if(n>=1024)return (n/1024).toFixed(1)+' KB';return n+' B';};
+    const folders=(result.topFolders||[]).slice(0,12).map((x,i)=>(i+1)+'. '+x.name+' — '+size(x.bytes)).join('\\n');
+    const files=(result.largestFiles||[]).slice(0,10).map((x,i)=>(i+1)+'. '+x.name+' — '+size(x.bytes)).join('\\n');
+    return 'Klasör analizi tamamlandı (salt okunur).\\nSeçilen klasör: '+result.root+'\\nToplam: '+size(result.totalBytes)+' · Dosya: '+result.fileCount+' · Klasör: '+result.directoryCount+'\\nAtlanan/erişilemeyen: '+result.skippedCount+'\\n\\nEn çok yer kaplayan alt klasörler:\\n'+(folders||'Alt klasör bulunamadı.')+'\\n\\nEn büyük dosyalar:\\n'+(files||'Dosya bulunamadı.')+(result.truncated?'\\n\\nTarama güvenlik sınırına ulaştı; sonuçlar kısmi olabilir.':'');
+  }
+
   const driveRequest = safeDriveListRequest(q);
   if (driveRequest) {
     const result=await callDesktop("desktop_list_drives",{});
@@ -2254,7 +2267,7 @@ async function run(q) {
     const phoneTransfer=isPhoneTransferRequest(q);
     const driveRequest=safeDriveListRequest(q);
     const healthDirect=isHealthRequest(q), catalogDirect=isAppCatalogRequest(q), memoryStatsDirect=isMemoryStatsRequest(q);
-    const direct = diagnosticsDirect || healthDirect || catalogDirect || memoryStatsDirect || memoryDirect || reminderDirect || routineDirect || phoneTransfer || isScreenshotRequest(q) || isClipboardReadRequest(q) || isClipboardWriteRequest(q) || isScanCancelRequest(q) || isWorkspaceAccessRequest(q) || isIncomeWebsiteRequest(q) || isCameraRequest(q) || !!utilityRequest || isPCRequest(q) || isDeepPCRequest(q) || isUsageRequest(q) || isWeatherRequest(q) || isBatteryRequest(q) || isSystemRequest(q) || isHardwareRequest(q) || isUnityProjectRequest(q) || isConversationHistoryRequest(q) || isDesktopListRequest(q) || isRunningAppsRequest(q) || driveRequest || !!appControl || !!extractOpenTarget(q);
+    const direct = diagnosticsDirect || healthDirect || catalogDirect || memoryStatsDirect || memoryDirect || reminderDirect || routineDirect || phoneTransfer || isScreenshotRequest(q) || isClipboardReadRequest(q) || isClipboardWriteRequest(q) || isScanCancelRequest(q) || isWorkspaceAccessRequest(q) || isIncomeWebsiteRequest(q) || isCameraRequest(q) || !!utilityRequest || isPCRequest(q) || isDeepPCRequest(q) || isUsageRequest(q) || isWeatherRequest(q) || isBatteryRequest(q) || isSystemRequest(q) || isHardwareRequest(q) || isUnityProjectRequest(q) || isConversationHistoryRequest(q) || isDesktopListRequest(q) || isRunningAppsRequest(q) || driveRequest || isDiskAnalysisRequest(q) || !!appControl || !!extractOpenTarget(q);
     if (quick) {
       if(myGeneration===runGeneration) finish(q, quick, false);
       return;

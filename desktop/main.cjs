@@ -14,6 +14,7 @@ const createIncomeWebsiteDemo = require('./income.cjs');
 const createMarketingKit = require('./marketing.cjs');
 const createYoutubeStudio = require('./youtube-studio.cjs');
 const renderShorts = require('./shorts-renderer.cjs');
+const analyzeDiskFolder = require('./disk-analyzer.cjs');
 const youtubeStudio = createYoutubeStudio({ getUserDataPath: () => app.getPath('userData') });
 
 let auraUpdateCheckPromise = null;
@@ -1712,6 +1713,11 @@ async function chooseFolder(purpose) {
   return { ok:true, path:selected, roots:allowedRoots() };
 }
 
+async function analyzeSelectedDiskFolder() {
+  const access = await chooseFolder('Disk alan analizi — seçtiğin klasörün boyutlarını salt okunur hesaplama');
+  return analyzeDiskFolder(access.path);
+}
+
 async function listDrives() {
   const command = "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; Get-CimInstance Win32_LogicalDisk -Filter \"DriveType=3\" | Select-Object DeviceID,VolumeName,Size,FreeSpace | ConvertTo-Json -Compress";
   return await new Promise(resolve=>{
@@ -2983,6 +2989,7 @@ async function handleTool(tool,args) {
       durationSeconds: args?.durationSeconds
     });
     case 'desktop_list_drives': return listDrives();
+    case 'desktop_analyze_disk_folder': return analyzeSelectedDiskFolder();
     case 'desktop_copy_path': return copyPath(args.source,args.destination);
     case 'desktop_move_path': return movePath(args.source,args.destination);
     case 'desktop_search_files': return searchFiles(args.root,args.query,args.maxResults||80);
